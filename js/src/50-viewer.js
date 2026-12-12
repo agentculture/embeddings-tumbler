@@ -72,6 +72,9 @@ ET.viewer = (function () {
     masthead: true,
     title: "",
     provenanceOpen: true,
+    // false (exactly) leaves the provenance block out, for a host that shows the provenance
+    // elsewhere (the owner's decision of 2026-12-12). Any other value keeps it.
+    provenance: true,
     modeOptions: null, // { tumble: {...}, ... } passed to ET.modes.create
     maxPixelRatio: 2,
     preserveDrawingBuffer: false,
@@ -731,7 +734,9 @@ ET.viewer = (function () {
     v.provSummary = summ;
     v.provList = dl;
     v.provShadow = shadow;
-    panel.appendChild(prov);
+    // The block is built either way, so everything that writes to it keeps working; a host
+    // that sets provenance: false gets it left out of the page.
+    if (v.options.provenance !== false) panel.appendChild(prov);
 
     root.appendChild(panel);
 
@@ -1262,7 +1267,7 @@ ET.viewer = (function () {
         thousands(set.count) +
         " points from " +
         set.model +
-        ". The provenance below says where they came from."
+        (v.options.provenance === false ? "." : ". The provenance below says where they came from.")
     );
     v.mastTitle.textContent = v.options.title ? String(v.options.title) : "";
     v.mastTitle.style.display = v.options.title ? "" : "none";
@@ -5189,6 +5194,8 @@ ET.viewer = (function () {
     if (!isElement(el)) throw new TypeError("EmbeddingsTumbler.mount needs a DOM element");
     var existing = lookup(el);
     if (existing) return existing.handle;
+    var still = ET.strip.get(el);
+    if (still) return still;
     var doc = el.ownerDocument;
     var win = doc.defaultView || null;
     var opts = readOptions(options);
@@ -5510,11 +5517,13 @@ ET.viewer = (function () {
     mount: mount,
     get: function (el) {
       var v = lookup(el);
-      return v ? v.handle : null;
+      return v ? v.handle : ET.strip.get(el);
     },
     update: function (el, data) {
       var v = lookup(el);
       if (!v) {
+        var still = ET.strip.update(el, data);
+        if (still) return still;
         return {
           ok: false,
           code: "not-mounted",
@@ -5525,9 +5534,17 @@ ET.viewer = (function () {
     },
     destroy: function (el) {
       var v = lookup(el);
-      return v ? destroy(v) : false;
+      return v ? destroy(v) : ET.strip.destroy(el) === true;
     },
     parseColour: parseColour,
+    // Shared with the still strip (52-still-strip.js), which has no theme or host-call code
+    // of its own.
+    readTheme: readTheme,
+    cssRgb: cssRgb,
+    callHost: call,
+    isElement: isElement,
+    isSeed: isSeed,
+    opOf: opOf,
     safeCssValue: safeCssValue,
     makeProjector: makeProjector,
     SHADOW: SHADOW,
@@ -5553,6 +5570,11 @@ ET.api.mount = ET.viewer.mount;
 ET.api.update = ET.viewer.update;
 ET.api.destroy = ET.viewer.destroy;
 ET.api.get = ET.viewer.get;
+// The still strip (js/api/52-still-strip.md): read at call time, since 52-still-strip.js loads
+// after this module.
+ET.api.mountStrip = function (el, options) {
+  return ET.strip.mount(el, options);
+};
 ET.api.registerMode = function (definition) {
   return ET.modes.register(definition);
 };

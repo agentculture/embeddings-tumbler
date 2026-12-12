@@ -1,0 +1,106 @@
+# `EmbeddingsTumbler.mountStrip`: the still strip (`js/src/52-still-strip.js`)
+
+The still strip is a second form of the viewer, in the same core file: a band of
+dots that does not move. It was added for a chat page, where it sits over the
+conversation as a quiet picture of the conversation's context (each point one
+chunk of it), and the page folds it away with a control of its own. The moving
+viewer (`mount`) is unchanged by it.
+
+It draws **one frame of a seeded linear projection**, and draws it again only
+when the data, the highlight or the element's size changes. The same points and
+the same seed always give the same picture.
+
+What it never does:
+
+- move: it asks for no animation frame and sets no timer;
+- show text: no text node, no title, no message, no `fillText` (a refusal is
+  only returned and passed to `onError`);
+- show a control, or take input: no button, link or field, no `tabindex`, so
+  the Tab key never stops inside it, and `pointer-events: none` on its root, so
+  a host control laid over it gets the clicks;
+- load or send anything: no request of any kind (the static test
+  `js/test/viewer-static.test.js` scans this module with the viewer's rules);
+- show the provenance: that is the host's to show elsewhere (see below).
+
+## Use
+
+```js
+const el = document.getElementById("context");
+const strip = EmbeddingsTumbler.mountStrip(el, { seed: 7 });
+strip.update(data);                 // the contract's in-memory form, as for mount
+strip.highlight(["chunk-12", "chunk-13"]);
+// later: a changed context
+strip.update(newData);              // drawn again; highlighted ids that remain stay lit
+EmbeddingsTumbler.destroy(el);
+```
+
+`update(el, data)`, `destroy(el)` and `get(el)` at module level work on a strip
+as on a viewer. One element holds one of the two: `mountStrip` on an element
+that holds a viewer returns the viewer's handle, and `mount` on an element that
+holds a strip returns the strip's handle (`info().form` tells them apart).
+
+## Options (`mountStrip(el, options)`)
+
+All optional, read once.
+
+| Option | Default | Meaning |
+|--------|---------|---------|
+| `seed` | `1` | The seed the directions are fitted with (a finite number or a non-empty string; anything else is `1`). |
+| `highlight` | none | Point ids to draw in the accent colour from the start. |
+| `onError(result)` | none | Called with every refusal `{ ok: false, code, message }`. A callback that throws is rethrown later, as for the viewer. |
+
+## The handle
+
+| Member | Returns | Meaning |
+|--------|---------|---------|
+| `element` | element | The host element. |
+| `update(data)` | result | Replace or append, checked by the same data contract as the viewer, with the same codes and messages. `{ ok: true, op, count, added }`, or the refusal, with the picture left as it was. Never throws for bad data. |
+| `highlight(ids)` | number | Draw the points with these ids in the accent colour, and every other point faint. Ids are strings; anything else, and ids not in the data, are ignored. `[]` lights none. Returns how many points are lit. The highlight is kept by id across updates. |
+| `redraw()` | — | Draw again now, reading the theme again. A change of size is noticed by itself (a `ResizeObserver`, or the window's `resize` without one). |
+| `seed()` | number or string | The seed. |
+| `info()` | object | `{ form: "strip", destroyed, seed, count, dimension, model, share, highlighted, drawn: { width, height, dots, lit } }`. `share` is the share of the set's variance the three directions hold; `drawn` is the last drawing, in CSS pixels. |
+| `destroy()` | boolean | As `destroy(el)`: removes the strip's element, disconnects its observer and removes its listener. |
+
+## The picture
+
+- The set is centred and its three strongest directions are fitted with
+  `ET.math.principalDirections` (seeded with `seed`; on more than 4,096 points
+  the fit uses 4,096 rows at an even stride, as Tumble does). Each direction is
+  turned so that its largest component is positive, because the sign of a
+  fitted direction is arbitrary. This is a linear projection, like every view.
+- The first direction is across, the second is up, the third sizes the dot.
+  Each is stretched to fill the band: 5% of the width is kept clear at each
+  side and 14% of the height at the top and the bottom (at least 4 px). A
+  direction with no spread puts every point in the middle.
+- Faint dots: `--tumbler-foreground` at 30% opacity, radius 1.2 to 2.5 CSS px.
+  Lit dots: `--tumbler-accent`, radius 2.4 to 3.4 px, drawn on top. Both
+  colours follow the viewer's theme rules (`js/api/50-viewer.md`, "Theming"),
+  light defaults included.
+- The canvas is transparent: the band behind the dots is the host's.
+- Size: the strip's root is `width: 100%` and
+  `height: var(--tumbler-still-height, 64px)`; set the property on the host
+  element or an ancestor. The drawing buffer follows `devicePixelRatio`, capped
+  at 2. An element with no size draws nothing until it has one.
+- The cost is the fit, once per update, on the page's main thread. Measured
+  in node 24 on the development machine (2026-12-13, synthetic clusters, 768
+  dimensions, three runs each): 100 points 6 to 9 ms, 300 points 43 ms, 1,000
+  points 65 ms, 5,000 points about 300 ms. A highlight or a resize only draws.
+
+## DOM
+
+```text
+div.tumbler-still            width 100%, height --tumbler-still-height, pointer-events none
+  canvas.tumbler-still-canvas  role="img", aria-label="Embedding space"
+```
+
+The only words are the canvas's accessible name, which a screen reader reads;
+nothing is drawn or shown as text.
+
+## Provenance
+
+The strip shows no provenance and no "a projection is a shadow of the space"
+sentence: it shows no words at all. A host that uses it states where the
+vectors came from elsewhere on its page (the model, the dimension, the count,
+the seed and that the picture is a shadow of the space). This follows the
+owner's decision of 2026-12-12, which also gave the moving viewer the mount
+option `provenance: false` (`js/api/50-viewer.md`).

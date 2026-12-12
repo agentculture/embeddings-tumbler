@@ -48,6 +48,7 @@ fetch-like function; the viewer itself never calls one.)
 | `update(el, data)` | a **result** | Same as `handle.update(data)`. On an element with no viewer: `{ ok: false, code: "not-mounted", message }`. Never throws. |
 | `destroy(el)` | `boolean` | `true` if a viewer was destroyed; `false` (no-op) for an element that was never mounted or is already destroyed, or for `null`. Never throws. |
 | `get(el)` | handle or `null` | The handle of the viewer on `el`. |
+| `mountStrip(el, options?)` | a **strip handle** | The still strip: dots only, not moving, no text, no control (`js/api/52-still-strip.md`). `update`, `destroy` and `get` above work on it too. |
 | `registerMode(definition)` | — | `ET.modes.register` (see `js/api/40-modes.md`): add a fourth mode. Viewers mounted afterwards show a button for it. |
 | `version` | string | The core file's version (also in the file's first line). |
 
@@ -70,7 +71,8 @@ All optional.
 | `readout` | `true` | `false` hides the readout strip. |
 | `masthead` | `true` | `false` hides the masthead over the stage (the count line, and the title if given). |
 | `title` | `""` | A title drawn over the stage in the masthead (text, never markup). Empty: no title line. |
-| `provenanceOpen` | `true` | The provenance block is a `<details>`; `false` starts it collapsed (its summary line still names source, model, dimension, items, seed, synthetic and the shadow sentence). The block cannot be removed. |
+| `provenanceOpen` | `true` | The provenance block is a `<details>`; `false` starts it collapsed (its summary line still names source, model, dimension, items, seed, synthetic and the shadow sentence). |
+| `provenance` | `true` | `false` (exactly that value) leaves the provenance block out of the page, for a host that shows the provenance elsewhere: the source, model, dimension, count, seed and that a projection is a shadow of the space. Any other value keeps it, and without the option nothing changes. The canvas's label then drops its sentence pointing to the block. The owner's decision of 2026-12-12. |
 | `modeOptions` | `null` | Per-mode options passed to `ET.modes.create`, for example `{ tumble: { refitTransition: 6 } }` (see `js/api/40-modes.md`). The viewer adds none of its own. |
 | `maxPixelRatio` | `2` | Cap on `devicePixelRatio` for the drawing buffer (the reference's). |
 | `adaptivePixelRatio` | `false` | When `true`: lower the drawing-buffer ratio in steps of 0.5 (never below 1, never raised again in this mount) after two measured seconds in a row under 25 frames per second while the view runs, draws and prepares nothing. Trades sharpness for smoothness on a slow GPU (see "Slow devices"). `false`: always the capped device ratio. |
@@ -736,6 +738,9 @@ class name.
   content behind the element.
 
 ## The provenance block (present whenever the view holds a set)
+
+Unless the host mounted the viewer with `provenance: false`, which leaves the
+block out (see "Options").
 
 Every value is inserted with `textContent`. Rows, in order:
 

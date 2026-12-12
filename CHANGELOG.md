@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/). This project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.14.0] - 2026-12-13
+
+### Added
+
+- The still strip, a second form of the viewer in the same core file: `EmbeddingsTumbler.mountStrip(el, options)`. A band of dots and nothing else: it does not move (no animation frame, no timer), shows no text and no control, takes no keyboard focus or pointer input, and makes no request. It draws one frame of a seeded linear projection (the set's three strongest directions, fitted with the seed) and draws it again only on `update`, `highlight` or a change of size, so the same points and seed give the same picture. Faint dots in `--tumbler-foreground` at 30% opacity; the points named with `highlight(ids)` in `--tumbler-accent`; height from `--tumbler-still-height`. Module-level `update`, `destroy` and `get` work on it. Interface: `js/api/52-still-strip.md`.
+- The mount option `provenance`: `false` (only that value) leaves the provenance block out, for a host that shows the provenance elsewhere (the owner's decision of 2026-12-12). Without the option nothing changes.
+- The host guide's section "The still strip" with a tested example page (`docs/guides/examples/script-strip/`), and browser tests for both (`tests/browser/test_still_strip.py`).
+
+### Changed
+
+- The host guide and the viewer's interface no longer say the provenance block cannot be removed; they say who may leave it out and what that host must then show.
+
 ## [0.13.0] - 2026-11-17
 
 ### Added

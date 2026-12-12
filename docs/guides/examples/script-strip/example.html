@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Embeddings viewer: the still strip</title>
+  <link rel="stylesheet" href="host.css">
+</head>
+<body>
+  <main>
+    <section class="context" aria-label="Context">
+      <div id="strip" class="strip"></div>
+      <button id="fold" class="fold" type="button" aria-expanded="true" aria-label="Collapse"></button>
+    </section>
+    <p><button id="next" type="button">Highlight the next five</button></p>
+    <p><output id="note">Loading.</output></p>
+  </main>
+  <script src="embeddings-tumbler.js"></script>
+  <script src="host.js"></script>
+</body>
+</html>

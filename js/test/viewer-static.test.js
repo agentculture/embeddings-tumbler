@@ -20,7 +20,7 @@
 //     element, and a CSS `url(` anywhere in the file (a name ending in `Url(`, such as
 //     the loader's `siblingUrl(`, is not a CSS url).
 //
-// Also for 50-viewer.js: no markup parsing (innerHTML, outerHTML, insertAdjacentHTML,
+// Also for 50-viewer.js and 52-still-strip.js: no markup parsing (innerHTML, outerHTML, insertAdjacentHTML,
 // document.write, DOMParser, createContextualFragment), no style attribute or style
 // element (setAttribute("style"), cssText, createElement("style")), nothing added to
 // document.head or document.body, and no key listener on the document or window.
@@ -90,15 +90,23 @@ for (const src of sources()) {
   });
 }
 
-test("the viewer module parses no markup, injects no style and stays inside its element", () => {
-  const text = fs.readFileSync(path.join(SRC_DIR, "50-viewer.js"), "utf8");
-  assert.deepStrictEqual(scan(text, DOM_RULES), []);
-});
+// The viewer and the still strip (52-still-strip.js, a form of the viewer) both build DOM.
+for (const name of ["50-viewer.js", "52-still-strip.js"]) {
+  test(name + " parses no markup, injects no style and stays inside its element", () => {
+    const text = fs.readFileSync(path.join(SRC_DIR, name), "utf8");
+    assert.deepStrictEqual(scan(text, DOM_RULES), []);
+  });
+}
 
 test("the viewer module puts data text in with textContent only", () => {
   const text = fs.readFileSync(path.join(SRC_DIR, "50-viewer.js"), "utf8");
   assert.match(text, /textContent/);
   assert.doesNotMatch(text, /\.innerText\s*=/);
+});
+
+test("the still strip puts no text anywhere: no textContent, innerText, fillText or strokeText", () => {
+  const text = fs.readFileSync(path.join(SRC_DIR, "52-still-strip.js"), "utf8");
+  assert.doesNotMatch(text, /textContent|innerText|fillText|strokeText|createTextNode/);
 });
 
 test("the patterns bite: each banned construct is caught", () => {

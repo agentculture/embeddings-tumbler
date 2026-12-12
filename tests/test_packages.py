@@ -631,8 +631,11 @@ def test_the_notice_for_the_wikipedia_text_ships_in_every_artefact(real_build):
 # vectors) and each artefact is re-packed with the same kind of compression.
 SIZE_LIMIT = 5_000_000  # bytes, for the wheel and the npm tarball as downloaded
 # The sdist carries the whole repository's sources (about 1.7 MB packed before the pair),
-# so it is held to a looser limit that still catches the pair being carried twice.
-SDIST_LIMIT = 7_000_000
+# so it is held to a looser limit that still catches the pair being carried twice. It was
+# 7,000,000 until 0.14.0, whose still strip (its module, tests, guide and example page) took
+# the full-size sdist to 7,014,519 bytes; the full pair packs to about 4 MB, so carried twice
+# it would still be far over this limit.
+SDIST_LIMIT = 7_250_000
 UNPACKED_LIMIT = 5 * 1024 * 1024  # bytes, for the static folder as installed
 FULL_DIMENSION = 1024
 STATIC_PART = "embeddings_tumbler/static/"

@@ -108,6 +108,20 @@ control carries that choice, and sliders for strength are a possible follow-up.
 The owner's sign-off is at the end of `docs/reference-differences.md`; the
 delivery summary is `(planned)`.
 
+The still strip and the provenance option are **built on the branch
+`feat/still-strip` for 0.14.0 (task t6 of culture-agents' D5 plan, obligation
+o12); the release is `(planned)` until the branch is merged**. The still strip
+is a second form of the viewer in the same core file,
+`EmbeddingsTumbler.mountStrip(el, options)` (`js/src/52-still-strip.js`,
+interface `js/api/52-still-strip.md`): a band of dots that does not move, shows
+no text and no control, takes no keyboard focus and makes no request; one frame
+of a seeded linear projection, drawn again only on `update`, `highlight` or a
+change of size. The viewer's mount option `provenance: false` (only that value)
+leaves the provenance block out, for a host that shows the provenance
+elsewhere: the owner's decision of 2026-12-12. The host guide's section "The
+still strip" has the tested example `docs/guides/examples/script-strip/`; the
+browser tests are `tests/browser/test_still_strip.py`.
+
 What real vectors showed, and what was changed because of it (Lattice's hidden
 directions, brightness of crowded sets), is in
 `docs/evidence/2026-11-14-real-atlas-proof.md`. Intended differences from the
@@ -146,7 +160,10 @@ one turns out to be wrong, stop and use the `deviate` skill.
   rendering or projection logic.
 - **Linear projections only.** No UMAP, no t-SNE. Every view states where the
   vectors came from, the model, dimension, item count and seed, and that a
-  projection is a shadow of the space.
+  projection is a shadow of the space. The one exception (the owner's decision
+  of 2026-12-12): a host that shows these facts itself may leave the block out
+  with `provenance: false`, and the still strip, which shows no words, leaves
+  them to its host.
 - **Reproducible views.** The tour takes a seed; same data, seed and elapsed
   time give the same frame.
 - **Dimension comes from the data.** Nothing hard-codes 384 (the reference
