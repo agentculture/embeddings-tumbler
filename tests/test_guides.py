@@ -76,6 +76,8 @@ def test_the_guides_use_the_marker_scheme() -> None:
         assert f"examples/script-search/{name}" in marked
     for name in ("example.html", "host.js"):
         assert f"examples/web-component-search/{name}" in marked
+    for name in ("example.html", "host.js", "host.css"):
+        assert f"examples/script-strip/{name}" in marked
     assert len([m for m in _blocks(PRODUCER) if m["marker"]]) >= 1
 
 

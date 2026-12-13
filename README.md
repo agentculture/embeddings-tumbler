@@ -64,7 +64,8 @@ What it will be (planned):
 ## Guides
 
 - [Host guide](docs/guides/host.md): put the viewer on your own page as a
-  script, a web component or a standalone page; theming, lifecycle, refusals.
+  script, a web component or a standalone page, or as the still strip (a band
+  of dots that does not move); theming, lifecycle, refusals.
 - [Producer guide](docs/guides/producer.md): write a data file from your own
   vectors. It says what the file carries and how to leave text out.
 - [Data contract](docs/data-contract.md): the authority the producer guide

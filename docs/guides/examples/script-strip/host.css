@@ -1,0 +1,72 @@
+body {
+  margin: 0;
+  padding: 16px;
+  background: #faf5e8;
+  color: #12301f;
+  font: 16px/1.5 system-ui, sans-serif;
+}
+
+main {
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+/* The band is the page's own: the strip draws only the dots on it. */
+.context {
+  position: relative;
+  background: #f2ead5;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.strip {
+  --tumbler-still-height: 112px;
+  --tumbler-foreground: #12301f;
+  --tumbler-accent: #00684a;
+}
+
+.context.folded .strip {
+  display: none;
+}
+
+.context.folded {
+  min-height: 44px;
+}
+
+/* The page's collapse control sits over the strip; the strip itself has none. */
+.fold {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.fold::before {
+  content: "";
+  display: block;
+  width: 10px;
+  height: 10px;
+  margin: 4px auto 0;
+  border-left: 2px solid #4b5d50;
+  border-top: 2px solid #4b5d50;
+  transform: rotate(45deg);
+}
+
+.context.folded .fold::before {
+  margin-top: -4px;
+  transform: rotate(225deg);
+}
+
+button {
+  font: inherit;
+}
+
+@media (max-width: 600px) {
+  .strip {
+    --tumbler-still-height: 64px;
+  }
+}

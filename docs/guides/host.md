@@ -27,6 +27,10 @@ can use it in three ways, which all run the same file:
 All three work from any folder you copy the files into, because every reference
 between the files is relative and in the same folder.
 
+The same file also has a fourth, smaller form for a page that wants only a quiet
+picture of the points: **the still strip**, a band of dots that does not move,
+with no text and no controls (see [The still strip](#the-still-strip)).
+
 The viewer shows four views of the same data, which you can switch between:
 **Tumble** (the viewing window drifts through the space on a guided tour),
 **Lattice** (points are wired to their true nearest neighbours, measured in the
@@ -361,7 +365,8 @@ const viewer = EmbeddingsTumbler.mount(document.getElementById("space"), {
   paused: null,            // null: start paused only when the visitor prefers reduced motion
   title: "Support tickets",
   controls: true,          // false hides the play, zoom, speed and label controls
-  provenanceOpen: false,   // start the provenance block collapsed (it cannot be removed)
+  provenanceOpen: false,   // start the provenance block collapsed
+  provenance: true,        // false leaves the block out: only if your page shows it elsewhere
   onError: function (result) {
     console.warn("refused:", result.code, result.message);
   }
@@ -551,6 +556,224 @@ mounts one viewer through the script API described above. The example folder
 on a copy of it, serve it, and open `index.html?data=space.json`.
 
 This is also the quickest way to check a data file you have just produced.
+
+## The still strip
+
+A band of dots and nothing else: no motion, no text, no controls, no keyboard
+focus, and no request of any kind. It is meant to sit over something else, for
+example at the top of a chat, as a quiet picture of a set that changes, and the
+page can fold it away with a control of its own. Call
+`EmbeddingsTumbler.mountStrip` in place of `mount`; the data, `update` and
+`destroy` are the same.
+
+<!-- file: examples/script-strip/example.html -->
+
+```html
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Embeddings viewer: the still strip</title>
+  <link rel="stylesheet" href="host.css">
+</head>
+<body>
+  <main>
+    <section class="context" aria-label="Context">
+      <div id="strip" class="strip"></div>
+      <button id="fold" class="fold" type="button" aria-expanded="true" aria-label="Collapse"></button>
+    </section>
+    <p><button id="next" type="button">Highlight the next five</button></p>
+    <p><output id="note">Loading.</output></p>
+  </main>
+  <script src="embeddings-tumbler.js"></script>
+  <script src="host.js"></script>
+</body>
+</html>
+```
+
+<!-- file: examples/script-strip/host.js -->
+
+```js
+(function () {
+  "use strict";
+
+  const el = document.getElementById("strip");
+  const band = el.parentElement;
+  const fold = document.getElementById("fold");
+  const next = document.getElementById("next");
+  const note = document.getElementById("note");
+  let ids = [];
+  let from = 0;
+
+  function say(text) {
+    note.textContent = text;
+  }
+
+  // The host does the fetching (as in the script form). The strip never makes a request.
+  async function loadData(jsonUrl) {
+    const meta = await (await fetch(jsonUrl)).json();
+    const file = meta?.vectors?.file;
+    if (typeof file !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(file)) return { ...meta };
+    const block = await (await fetch(new URL(file, new URL(jsonUrl, location.href)))).arrayBuffer();
+    return { ...meta, vectors: { ...meta.vectors, data: block } };
+  }
+
+  // Dots only: no text, no control, no motion. The provenance is the page's to show elsewhere.
+  const strip = EmbeddingsTumbler.mountStrip(el, { seed: 7 });
+
+  function highlightNext() {
+    const chosen = ids.slice(from, from + 5);
+    from = (from + 5) % Math.max(1, ids.length);
+    const lit = strip.highlight(chosen);
+    say("Showing " + strip.info().count + " points, " + lit + " highlighted.");
+  }
+
+  fold.addEventListener("click", function () {
+    const folded = band.classList.toggle("folded");
+    fold.setAttribute("aria-expanded", folded ? "false" : "true");
+    fold.setAttribute("aria-label", folded ? "Expand" : "Collapse");
+  });
+  next.addEventListener("click", highlightNext);
+
+  loadData("space.json")
+    .then(function (data) {
+      const result = strip.update(data);
+      if (!result.ok) {
+        say("The strip refused the data (" + result.code + "): " + result.message);
+        return;
+      }
+      ids = data.points.map(function (p) {
+        return p.id;
+      });
+      highlightNext();
+    })
+    .catch(function (error) {
+      say("Could not load the data: " + error.message);
+    });
+})();
+```
+
+The band, the size of the strip and the two colours are the page's, set in its
+stylesheet:
+
+<!-- file: examples/script-strip/host.css -->
+
+```css
+body {
+  margin: 0;
+  padding: 16px;
+  background: #faf5e8;
+  color: #12301f;
+  font: 16px/1.5 system-ui, sans-serif;
+}
+
+main {
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+/* The band is the page's own: the strip draws only the dots on it. */
+.context {
+  position: relative;
+  background: #f2ead5;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.strip {
+  --tumbler-still-height: 112px;
+  --tumbler-foreground: #12301f;
+  --tumbler-accent: #00684a;
+}
+
+.context.folded .strip {
+  display: none;
+}
+
+.context.folded {
+  min-height: 44px;
+}
+
+/* The page's collapse control sits over the strip; the strip itself has none. */
+.fold {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.fold::before {
+  content: "";
+  display: block;
+  width: 10px;
+  height: 10px;
+  margin: 4px auto 0;
+  border-left: 2px solid #4b5d50;
+  border-top: 2px solid #4b5d50;
+  transform: rotate(45deg);
+}
+
+.context.folded .fold::before {
+  margin-top: -4px;
+  transform: rotate(225deg);
+}
+
+button {
+  font: inherit;
+}
+
+@media (max-width: 600px) {
+  .strip {
+    --tumbler-still-height: 64px;
+  }
+}
+```
+
+What the strip draws: one frame of a linear projection. The set's three
+strongest directions are fitted with the seed; the first is across, the second
+is up and the third sizes the dot. The same points and the same seed always
+give the same picture. It is drawn again when you call `update` (a replace or an
+append), when you call `highlight`, and when the element changes size, never
+otherwise.
+
+- **Colours.** Every dot is `--tumbler-foreground` at 30% opacity; the points
+  you name with `highlight(ids)` (or the `highlight` option) are drawn on top in
+  `--tumbler-accent`. The highlight is kept by id across updates. The strip's
+  canvas is transparent, so the band behind it is your page's.
+- **Size.** The strip fills its element's width; its height is
+  `--tumbler-still-height` (64 px when unset). An element with no size, such as
+  a folded band, draws nothing until it has one again, and then draws the same
+  picture.
+- **Options.** `seed`, `highlight` and `onError`, read once. The handle has
+  `update`, `highlight`, `redraw`, `seed`, `info` and `destroy`. The full
+  interface is `js/api/52-still-strip.md`.
+- **Refusals.** The same data contract and codes as the viewer. A refused
+  update leaves the picture as it was; since the strip shows no words, read the
+  refusal from the result or `onError`.
+- **Cost.** The fit runs once per update on the page's main thread, so the
+  page does not respond to its visitor while it runs. Measured on one machine
+  in node (one run set, 768 dimensions, `node scripts/measure_strip.js`), on
+  real vectors and on noise, which has no structure and is the slow end: 300
+  points took 41 to 49 ms and 65 to 66 ms; 1,000 points 66 to 70 ms and 302 to
+  309 ms; 5,000 points 277 to 301 ms and about 1.3 s. A second run of the
+  script differed by about 10%. The numbers time the fit alone, not the checks
+  before it or the drawing after it. A few hundred points
+  are unnoticeable; with thousands, each update can freeze the page for about
+  a second, so send updates rarely (not on every keystroke or token) or keep
+  the set to the points that matter. Highlights and resizes do not fit again.
+
+**The strip shows no provenance.** It shows no words at all, so it does not say
+where the vectors came from or that a projection is a shadow of the space. A
+page that uses it must say that somewhere else: the source, the model, the
+dimension, the number of points, the seed, and that the picture is a shadow of
+the space, not the space. The moving viewer has the matching option,
+`provenance: false`, for a page that shows these facts elsewhere (see
+[What the viewer tells your visitors](#what-the-viewer-tells-your-visitors)).
 
 ## Search
 
@@ -1735,9 +1958,9 @@ EmbeddingsTumbler.destroy(document.getElementById("left"));   // false: nothing 
 
 ## What the viewer tells your visitors
 
-Beside the picture, the viewer always shows a provenance block (it can start
-collapsed, but it cannot be removed, and its summary line stays visible). It
-lists, as plain text taken from the data file:
+Beside the picture, the viewer shows a provenance block (it can start
+collapsed, and its summary line stays visible). It lists, as plain text taken
+from the data file:
 
 - the source and the model;
 - the dimension (and, for a top-k reduction, what it was reduced from), and the
@@ -1757,9 +1980,19 @@ close may be far apart and points that look apart may be close. Distances in the
 picture are not distances in the data. The reason it is always shown, and always
 reports where the data came from, is that a picture that looks like a finding
 should never be mistaken for one: the facts a reader needs to judge it are
-printed next to it, and a host page cannot switch them off. There is no
+printed next to it. There is no
 non-linear reduction (no UMAP, no t-SNE) in the viewer, so it cannot invent
 clusters.
+
+One exception, decided by the project's owner on 2026-12-12: a page that shows
+these facts itself, somewhere its visitors can find them, may leave the block
+out by mounting with `provenance: false`. Only that exact value does it; without
+the option, or with any other value, the block is there. If you set it, the
+facts are yours to show, including the sentence that a projection is a shadow of
+the space. The search panel's "Search" row, which says whether a visitor's text
+was sent to your embedder, is part of the block and is left out with it. The
+search panel's own note about where typed text goes stays in the panel. The still strip never shows any of this, so the
+same holds for a page that uses it.
 
 ## Reproducible views
 
@@ -1847,6 +2080,10 @@ tests. Treat other browsers and low-powered devices as unmeasured, and try your
 own data on the devices you care about.
 
 ## Accessibility
+
+The still strip is a picture only: a screen reader hears its name, "Embedding
+space", and nothing in it can be reached with the keyboard, so put anything a
+visitor needs into your own page.
 
 Be aware of what the viewer cannot do yet. The picture is a moving WebGL canvas
 with no full text alternative: a screen reader is told its label (the model,
