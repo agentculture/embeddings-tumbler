@@ -58,3 +58,23 @@ test("provenanceOpen still sets whether the kept block starts open", () => {
   assert.strictEqual(blocks(el)[0].open, false);
   h.destroy();
 });
+
+test("o12: with provenance: false the search panel's Search row is left out with the block", async () => {
+  for (const [opts, want] of [[{}, 1], [{ provenance: false }, 0]]) {
+    const { dom, el, h } = mounted(opts);
+    let finished = false;
+    h.setSearches([{ point: "p00003" }]).then(() => {
+      finished = true;
+    });
+    // Rankings run in the frame budget: pump frames and microtasks until the search is in.
+    for (let i = 0; i < 200 && !finished; i++) {
+      await new Promise((ok) => setImmediate(ok));
+      dom.frames(1);
+    }
+    dom.frames(2);
+    assert.strictEqual(h.info().search.active, true);
+    const rows = walk(el).filter((n) => n.className.includes("tumbler-search-provenance-term"));
+    assert.strictEqual(rows.length, want);
+    h.destroy();
+  }
+});

@@ -740,7 +740,8 @@ class name.
 ## The provenance block (present whenever the view holds a set)
 
 Unless the host mounted the viewer with `provenance: false`, which leaves the
-block out (see "Options").
+block out (see "Options"). The search panel's "Search" row and its clause in the
+summary line are part of the block, so they are left out with it.
 
 Every value is inserted with `textContent`. Rows, in order:
 

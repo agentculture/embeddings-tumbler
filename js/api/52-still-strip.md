@@ -81,10 +81,23 @@ All optional, read once.
   `height: var(--tumbler-still-height, 64px)`; set the property on the host
   element or an ancestor. The drawing buffer follows `devicePixelRatio`, capped
   at 2. An element with no size draws nothing until it has one.
-- The cost is the fit, once per update, on the page's main thread. Measured
-  in node 24 on the development machine (2026-12-13, synthetic clusters, 768
-  dimensions, three runs each): 100 points 6 to 9 ms, 300 points 43 ms, 1,000
-  points 65 ms, 5,000 points about 300 ms. A highlight or a resize only draws.
+- The cost is the fit, once per update, on the page's main thread: the page
+  does nothing else while it runs. `node scripts/measure_strip.js` times
+  `ET.strip.layout` on 768-dimension sets, three runs after one warm-up. On
+  one machine, in one run set (node 24, 2026-12-13), in milliseconds:
+
+  | Points | Wikipedia demo vectors | Structureless noise |
+  |--------|------------------------|---------------------|
+  | 100 | 6 to 9 | 9 |
+  | 300 | 41 to 49 | 65 to 66 |
+  | 999 | 66 to 70 | 302 to 309 |
+  | 5,000 | 277 to 301 | 1,264 to 1,308 |
+
+  The first column is the shipped demo pair's real vectors (999 rows; the
+  5,000-point set repeats them with 1% seeded noise). The second is every
+  value an independent normal draw, where the fit needs the most iterations,
+  so it is the slow end. Other machines, browsers and data will differ. A
+  highlight or a resize only draws.
 
 ## DOM
 

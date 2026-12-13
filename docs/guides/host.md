@@ -755,9 +755,14 @@ otherwise.
 - **Refusals.** The same data contract and codes as the viewer. A refused
   update leaves the picture as it was; since the strip shows no words, read the
   refusal from the result or `onError`.
-- **Cost.** The fit runs once per update, on the page's thread: about 45 ms for
-  300 points of 768 dimensions and about 300 ms for 5,000, measured in node on
-  the development machine.
+- **Cost.** The fit runs once per update on the page's main thread, so the
+  page does not respond to its visitor while it runs. Measured on one machine
+  in node (one run set, 768 dimensions, `node scripts/measure_strip.js`): 300
+  points took 41 to 66 ms and 1,000 points 66 to 309 ms; 5,000 points took 277
+  ms to 1.3 s, the slow end on data with no structure. A few hundred points
+  are unnoticeable; with thousands, each update can freeze the page for about
+  a second, so send updates rarely (not on every keystroke or token) or keep
+  the set to the points that matter. Highlights and resizes do not fit again.
 
 **The strip shows no provenance.** It shows no words at all, so it does not say
 where the vectors came from or that a projection is a shadow of the space. A
@@ -1981,8 +1986,10 @@ these facts itself, somewhere its visitors can find them, may leave the block
 out by mounting with `provenance: false`. Only that exact value does it; without
 the option, or with any other value, the block is there. If you set it, the
 facts are yours to show, including the sentence that a projection is a shadow of
-the space. The still strip never shows them, so the same holds for a page that
-uses it.
+the space. The search panel's "Search" row, which says whether a visitor's text
+was sent to your embedder, is part of the block and is left out with it, so that
+statement is yours to make too. The still strip never shows any of this, so the
+same holds for a page that uses it.
 
 ## Reproducible views
 

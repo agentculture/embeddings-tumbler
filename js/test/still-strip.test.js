@@ -328,3 +328,25 @@ test("twenty mount and destroy cycles leave no element, observer or listener", (
   assert.strictEqual(dom.document.listenerCount(), 0);
   assert.strictEqual(dom.windowListenerCount(), 0);
 });
+
+test("values near the float32 limit are refused with mode-failed, and the picture is kept", () => {
+  const seen = [];
+  const { el, h, s } = setup({}, { onError: (x) => seen.push(x) });
+  h.update(makeSet({ n: 10, d: 4 }));
+  resetCalls(s);
+  const huge = makeSet({ n: 6, d: 4 });
+  // Column 0 of rows 0, 1 and 2: finite, but row 0 less the mean exceeds the float32 maximum.
+  huge.vectors[0] = 3.4e38;
+  huge.vectors[4] = -3.4e38;
+  huge.vectors[8] = -3.4e38;
+  const r = h.update(huge);
+  assert.strictEqual(r.ok, false);
+  assert.strictEqual(r.code, "mode-failed");
+  assert.deepStrictEqual(seen, [r]);
+  assert.strictEqual(arcs(s), 0, "nothing redrawn");
+  assert.strictEqual(h.info().count, 10);
+  assert.strictEqual(h.info().drawn.dots, 10);
+  assert.ok(Number.isFinite(h.info().share));
+  assert.strictEqual(el.textContent, "");
+  h.destroy();
+});

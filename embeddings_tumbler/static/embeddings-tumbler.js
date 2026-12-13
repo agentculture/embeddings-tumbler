@@ -18092,6 +18092,17 @@ ET.strip = (function () {
     return out;
   }
 
+  // Values near the float32 limit pass the contract's finite check but overflow in the fit
+  // (the centred block is float32), giving NaN places; such a layout is refused, as the viewer
+  // refuses the same set with mode-failed.
+  function finiteLayout(lay) {
+    if (!Number.isFinite(lay.share)) return false;
+    for (var arr of [lay.x, lay.y, lay.z]) {
+      for (var i = 0; i < arr.length; i++) if (!Number.isFinite(arr[i])) return false;
+    }
+    return true;
+  }
+
   function between(range, t) {
     return range[0] + (range[1] - range[0]) * t;
   }
@@ -18201,6 +18212,9 @@ ET.strip = (function () {
       // Nothing in the fit should throw for data the contract accepted; if it does, the
       // picture is left as it was and the host is told.
       return refuse(s, "internal", "Internal error while placing the points: " + String(err));
+    }
+    if (!finiteLayout(lay)) {
+      return refuse(s, "mode-failed", "The strip cannot show this data: its values are too large to project.");
     }
     s.set = res.set;
     s.layout = lay;
