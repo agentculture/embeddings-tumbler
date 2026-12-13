@@ -108,15 +108,20 @@ control carries that choice, and sliders for strength are a possible follow-up.
 The owner's sign-off is at the end of `docs/reference-differences.md`; the
 delivery summary is `(planned)`.
 
-The still strip and the provenance option are **built on the branch
-`feat/still-strip` for 0.14.0 (task t6 of culture-agents' D5 plan, obligation
-o12); the release is `(planned)` until the branch is merged**. The still strip
+The still strip and the provenance option were **released in 0.14.0** (task t6
+of culture-agents' D5 plan, obligation o12); the strip's tone is built on the
+branch `feat/strip-tone` for 0.15.0 and its release is `(planned)` until the
+branch is merged. The still strip
 is a second form of the viewer in the same core file,
 `EmbeddingsTumbler.mountStrip(el, options)` (`js/src/52-still-strip.js`,
 interface `js/api/52-still-strip.md`): a band of dots that does not move, shows
 no text and no control, takes no keyboard focus and makes no request; one frame
-of a seeded linear projection, drawn again only on `update`, `highlight` or a
-change of size. The viewer's mount option `provenance: false` (only that value)
+of a seeded linear projection, drawn again only on `update`, `highlight`,
+`tone` or a change of size. Tone (0.15.0, the owner's choice of 2026-12-13, "C.
+Cool to warm, muted"): `tone(values)` and the `tone` option take a number per
+point id and colour unlit dots from `--tumbler-still-cool` to
+`--tumbler-still-warm` in 16 steps; it shows newer among older in one picture,
+not motion, since every update fits the axes again. The viewer's mount option `provenance: false` (only that value)
 leaves the provenance block out, for a host that shows the provenance
 elsewhere: the owner's decision of 2026-12-12. The host guide's section "The
 still strip" has the tested example `docs/guides/examples/script-strip/`; the

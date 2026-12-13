@@ -47,6 +47,7 @@ All optional, read once.
 |--------|---------|---------|
 | `seed` | `1` | The seed the directions are fitted with (a finite number or a non-empty string; anything else is `1`). |
 | `highlight` | none | Point ids to draw in the accent colour from the start. |
+| `tone` | none | Values by point id to colour the dots with from the start, as `tone(values)` below. |
 | `onError(result)` | none | Called with every refusal `{ ok: false, code, message }`. A callback that throws is rethrown later, as for the viewer. |
 
 ## The handle
@@ -56,9 +57,10 @@ All optional, read once.
 | `element` | element | The host element. |
 | `update(data)` | result | Replace or append, checked by the same data contract as the viewer, with the same codes and messages. `{ ok: true, op, count, added }`, or the refusal, with the picture left as it was. Never throws for bad data. |
 | `highlight(ids)` | number | Draw the points with these ids in the accent colour, and every other point faint. Ids are strings; anything else, and ids not in the data, are ignored. `[]` lights none. Returns how many points are lit. The highlight is kept by id across updates. |
+| `tone(values)` | number | Give each point a value: a `Map` or a plain object from point id to a number (a time, an order). Unlit points with a value are coloured from the cool end (lowest) to the warm end (highest), see "Tone" below. Any finite numbers: the strip scales them to the range present among the points in the data, and draws all at the warm end when they are all equal. A key that is not a string, a value that is not a finite number (`NaN`, `Infinity`, a numeric string) and an id not in the data are ignored. A point with no value is drawn as without tone, faint in the foreground. `null`, `{}` or anything that is not a `Map` or plain object clears every value. Returns how many points in the data have a value. Values are kept by id across updates; an update drops the value of a point that is no longer in the data. |
 | `redraw()` | — | Draw again now, reading the theme again. A change of size is noticed by itself (a `ResizeObserver`, or the window's `resize` without one). |
 | `seed()` | number or string | The seed. |
-| `info()` | object | `{ form: "strip", destroyed, seed, count, dimension, model, share, highlighted, drawn: { width, height, dots, lit } }`. `share` is the share of the set's variance the three directions hold; `drawn` is the last drawing, in CSS pixels. |
+| `info()` | object | `{ form: "strip", destroyed, seed, count, dimension, model, share, highlighted, toned, drawn: { width, height, dots, lit } }`. `toned` is how many points have a value. `share` is the share of the set's variance the three directions hold; `drawn` is the last drawing, in CSS pixels. |
 | `destroy()` | boolean | As `destroy(el)`: removes the strip's element, disconnects its observer and removes its listener. |
 
 ## The picture
@@ -76,6 +78,28 @@ All optional, read once.
   Lit dots: `--tumbler-accent`, radius 2.4 to 3.4 px, drawn on top. Both
   colours follow the viewer's theme rules (`js/api/50-viewer.md`, "Theming"),
   light defaults included.
+- Tone (the owner's choice of 2026-12-13, "C. Cool to warm, muted"): an
+  unlit dot with a value is drawn in one of 16 colour steps. Step `k` mixes
+  `--tumbler-still-cool` into `--tumbler-still-warm` at `k / 15`, at opacity
+  0.35 rising to 0.80. The defaults are the light page's ramp, slate blue
+  `rgb(74, 110, 150)` to clay `rgb(176, 92, 58)`; they do not switch for a dark
+  background, so a dark page sets them (`rgb(120, 160, 200)` and
+  `rgb(224, 150, 110)` were chosen for one). Dots are drawn faint ones first,
+  then the steps from cool to warm, then the lit ones in the accent, each group
+  in one path, so a redraw costs a fixed number of fills, not one per dot. The
+  ramp avoids a red and an amber, which pages use for status; colour stays in
+  the dots.
+- What tone shows: where newer points sit among older ones **in one
+  picture**. The strip fits its directions again on every update, so the
+  picture can shift between updates; the colour is not a record of how points
+  moved. What a value means (a time, an order) is the host's to say on its
+  page, since the strip shows no words.
+- Drawing cost with tone, measured in headless Chromium (SwiftShader software
+  rendering, 2026-12-13, one machine, one run set): 5,000 points of 64
+  dimensions on a 760 x 112 band, `redraw()` ten times per sample, five
+  samples, each sample ending with a one-pixel `getImageData` so the drawing
+  is finished: about 7 ms per redraw without values and about 6 ms with a
+  value on every point (the first sample, about 32 ms, was the warm-up).
 - The canvas is transparent: the band behind the dots is the host's.
 - Size: the strip's root is `width: 100%` and
   `height: var(--tumbler-still-height, 64px)`; set the property on the host

@@ -49,6 +49,13 @@
       ids = data.points.map(function (p) {
         return p.id;
       });
+      // One value per point: here its place in the file, oldest first. The strip colours
+      // the lowest value cool and the highest warm; what the value means is the page's to say.
+      const order = {};
+      ids.forEach(function (id, i) {
+        order[id] = i;
+      });
+      strip.tone(order);
       highlightNext();
     })
     .catch(function (error) {

@@ -53,19 +53,24 @@ const raf = window.requestAnimationFrame.bind(window);
 window.requestAnimationFrame = function (cb) { window.__frames++; return raf(cb); };
 """
 
-# Pixels of the strip's canvas: [all drawn, drawn in the accent's green, other colours].
+# Pixels of the strip's canvas, by colour: the accent's green (the page's #00684a), the tone's
+# cool end (slate blue, blue well above red), its warm end (clay, red well above blue), the faint
+# foreground (#12301f) and everything else (blends at dot edges and the tone's middle steps).
 PIXELS = """() => {
   const c = document.querySelector('#strip canvas');
   const px = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
-  let drawn = 0, accent = 0, other = 0;
+  const n = { drawn: 0, accent: 0, cool: 0, warm: 0, faint: 0, other: 0 };
   for (let i = 0; i < px.length; i += 4) {
     if (px[i + 3] === 0) continue;
-    drawn++;
+    n.drawn++;
     const [r, g, b] = [px[i], px[i + 1], px[i + 2]];
-    if (px[i + 3] > 200 && g > r + 40 && g > b + 10) accent++;
-    else if (!(Math.abs(r - 18) < 8 && Math.abs(g - 48) < 8 && Math.abs(b - 31) < 8)) other++;
+    if (g > r + 40 && g > b + 10) n.accent++;
+    else if (b > r + 50) n.cool++;
+    else if (r > b + 80) n.warm++;
+    else if (Math.abs(r - 18) < 8 && Math.abs(g - 48) < 8 && Math.abs(b - 31) < 8) n.faint++;
+    else n.other++;
   }
-  return [drawn, accent, other];
+  return n;
 }"""
 
 
@@ -100,15 +105,29 @@ def _paths(tab, origin):
 
 
 def test_o12_the_strip_draws_dots_only_faint_and_accent(page):
-    drawn, accent, other = page.evaluate(PIXELS)
-    assert drawn > 200, "the strip is blank"
-    assert accent > 20, "no highlighted dot in the accent colour"
+    page.evaluate(f"() => EmbeddingsTumbler.get({STRIP}).tone(null)")
+    n = page.evaluate(PIXELS)
+    assert n["drawn"] > 200, "the strip is blank"
+    assert n["accent"] > 20, "no highlighted dot in the accent colour"
+    assert n["cool"] == 0, n
+    assert n["warm"] == 0, n
     # Anti-aliased dot edges blend the two colours; nothing else is drawn.
-    assert other < drawn // 4, f"{other} of {drawn} pixels are neither dot colour"
+    assert n["other"] < n["drawn"] // 4, n
     info = page.evaluate(f"() => EmbeddingsTumbler.get({STRIP}).info()")
     assert info["drawn"]["dots"] == 320
     assert info["drawn"]["lit"] == 5
     assert info["form"] == "strip"
+    assert info["toned"] == 0
+
+
+def test_the_tone_draws_cool_and_warm_dots_and_keeps_the_accent(page):
+    info = page.evaluate(f"() => EmbeddingsTumbler.get({STRIP}).info()")
+    assert info["toned"] == 320, "the example gives every point a value"
+    n = page.evaluate(PIXELS)
+    assert n["cool"] > 100, n
+    assert n["warm"] > 100, n
+    assert n["accent"] > 20, n
+    assert n["faint"] < n["drawn"] // 10, n
 
 
 def test_o12_the_strip_does_not_move(page):
@@ -169,6 +188,7 @@ def test_o12_the_same_points_and_seed_draw_the_same_picture(page):
       const lit = EmbeddingsTumbler.get(a).info().highlighted;
       const picture = (el) => el.querySelector('canvas').toDataURL();
       EmbeddingsTumbler.get(a).highlight([]);
+      EmbeddingsTumbler.get(a).tone(null);
       const equal = picture(a) === picture(b);
       one.update(data);
       const again = picture(a) === picture(b);

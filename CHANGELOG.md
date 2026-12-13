@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/). This project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.15.0] - 2026-12-13
+
+### Added
+
+- Tone on the still strip, old to new (the owner's choice of 2026-12-13, "C. Cool to warm, muted"): `strip.tone(values)` and the mount option `tone` take a number per point id (a `Map` or a plain object; a time, an order, any finite numbers, scaled to the range present). Unlit dots with a value are drawn from a cool slate blue (lowest) to a warm clay (highest) in 16 colour steps, opacity 0.35 rising to 0.80; lit dots stay in the accent on top; a point with no value stays faint. Non-finite values and unknown ids are ignored, `tone(null)` clears, values are kept by id across updates and dropped for points that leave the data. The ends are the custom properties `--tumbler-still-cool` and `--tumbler-still-warm` (light defaults; the host guide gives dark values). `info().toned` counts the points with a value.
+- Each colour step is filled in one path, so a redraw of 5,000 points stays about 6 to 7 ms with or without values (headless Chromium, software rendering, one machine).
+
+### Changed
+
+- The strip example page gives every point its place in the file as its value. The guide and the strip's interface say what tone shows (newer among older in one picture) and what it does not (the strip fits its axes again on every update, so colour is not a record of motion), and that the value's meaning is the host's to state.
+
 ## [0.14.0] - 2026-12-13
 
 ### Added

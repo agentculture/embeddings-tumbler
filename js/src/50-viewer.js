@@ -748,7 +748,9 @@ ET.viewer = (function () {
 
   // ---------- theme ----------
 
-  function readTheme(v) {
+  // `extra`: more colour properties to read (the still strip's tone ends), returned by name in
+  // t.extra, each null when unset or unreadable. The viewer passes none.
+  function readTheme(v, extra) {
     var cs = null;
     try {
       cs = typeof v.win?.getComputedStyle === "function" ? v.win.getComputedStyle(v.root) : null;
@@ -792,6 +794,8 @@ ET.viewer = (function () {
     // The search colours the relative overlay strokes with (the panel's custom properties).
     t.searches = [];
     for (var j = 0; j < SEARCH_DEFAULTS_DARK.length; j++) t.searches.push(colour("--tumbler-search-" + (j + 1)));
+    t.extra = {};
+    for (var name of extra || []) t.extra[name] = colour(name);
     return t;
   }
 

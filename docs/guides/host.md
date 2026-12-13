@@ -646,6 +646,13 @@ page can fold it away with a control of its own. Call
       ids = data.points.map(function (p) {
         return p.id;
       });
+      // One value per point: here its place in the file, oldest first. The strip colours
+      // the lowest value cool and the highest warm; what the value means is the page's to say.
+      const order = {};
+      ids.forEach(function (id, i) {
+        order[id] = i;
+      });
+      strip.tone(order);
       highlightNext();
     })
     .catch(function (error) {
@@ -738,19 +745,39 @@ What the strip draws: one frame of a linear projection. The set's three
 strongest directions are fitted with the seed; the first is across, the second
 is up and the third sizes the dot. The same points and the same seed always
 give the same picture. It is drawn again when you call `update` (a replace or an
-append), when you call `highlight`, and when the element changes size, never
+append), `highlight` or `tone`, and when the element changes size, never
 otherwise.
 
 - **Colours.** Every dot is `--tumbler-foreground` at 30% opacity; the points
   you name with `highlight(ids)` (or the `highlight` option) are drawn on top in
   `--tumbler-accent`. The highlight is kept by id across updates. The strip's
   canvas is transparent, so the band behind it is your page's.
+- **Tone: old to new.** Give each point a number with `tone(values)` (or the
+  `tone` option): a `Map` or a plain object from point id to a time, an order,
+  or any finite number. The strip scales the numbers to the range present and
+  colours each unlit dot from a cool slate blue (lowest) to a warm clay
+  (highest), in 16 steps, more opaque as the value rises; the example above
+  gives each point its place in the file. Lit dots stay in the accent, on top.
+  A point with no value stays faint; a value that is not a finite number, and
+  an id not in the data, are ignored; `tone(null)` clears them all. Values are
+  kept by id across updates, and a point that leaves the data loses its value.
+  The two ends are `--tumbler-still-cool` and `--tumbler-still-warm`; their
+  defaults, `rgb(74, 110, 150)` and `rgb(176, 92, 58)`, are for a light page
+  and do not change on a dark one, where `rgb(120, 160, 200)` and
+  `rgb(224, 150, 110)` read better. Keep them away from the colours your page
+  uses for status (a red for failed, an amber for waiting).
+- **What tone does not show.** The colour shows where newer points sit among
+  older ones in one picture. The strip fits its directions again on every
+  update, so the whole picture can shift from one update to the next: the
+  colour is not a record of how points or clusters moved. And the strip shows
+  no words, so say on your page what the value is (for example "blue is older,
+  clay is newer").
 - **Size.** The strip fills its element's width; its height is
   `--tumbler-still-height` (64 px when unset). An element with no size, such as
   a folded band, draws nothing until it has one again, and then draws the same
   picture.
-- **Options.** `seed`, `highlight` and `onError`, read once. The handle has
-  `update`, `highlight`, `redraw`, `seed`, `info` and `destroy`. The full
+- **Options.** `seed`, `highlight`, `tone` and `onError`, read once. The handle
+  has `update`, `highlight`, `tone`, `redraw`, `seed`, `info` and `destroy`. The full
   interface is `js/api/52-still-strip.md`.
 - **Refusals.** The same data contract and codes as the viewer. A refused
   update leaves the picture as it was; since the strip shows no words, read the
@@ -765,7 +792,9 @@ otherwise.
   before it or the drawing after it. A few hundred points
   are unnoticeable; with thousands, each update can freeze the page for about
   a second, so send updates rarely (not on every keystroke or token) or keep
-  the set to the points that matter. Highlights and resizes do not fit again.
+  the set to the points that matter. Highlights, tone and resizes do not fit
+  again, and tone does not slow a redraw: about 6 to 7 ms for 5,000 points in
+  headless Chromium with software rendering, with or without values.
 
 **The strip shows no provenance.** It shows no words at all, so it does not say
 where the vectors came from or that a projection is a shadow of the space. A
