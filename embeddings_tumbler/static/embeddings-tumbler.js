@@ -18098,7 +18098,7 @@ ET.strip = (function () {
   function finiteLayout(lay) {
     if (!Number.isFinite(lay.share)) return false;
     for (var arr of [lay.x, lay.y, lay.z]) {
-      for (var i = 0; i < arr.length; i++) if (!Number.isFinite(arr[i])) return false;
+      for (var value of arr) if (!Number.isFinite(value)) return false;
     }
     return true;
   }
