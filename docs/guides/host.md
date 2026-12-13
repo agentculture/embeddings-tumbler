@@ -757,9 +757,12 @@ otherwise.
   refusal from the result or `onError`.
 - **Cost.** The fit runs once per update on the page's main thread, so the
   page does not respond to its visitor while it runs. Measured on one machine
-  in node (one run set, 768 dimensions, `node scripts/measure_strip.js`): 300
-  points took 41 to 66 ms and 1,000 points 66 to 309 ms; 5,000 points took 277
-  ms to 1.3 s, the slow end on data with no structure. A few hundred points
+  in node (one run set, 768 dimensions, `node scripts/measure_strip.js`), on
+  real vectors and on noise, which has no structure and is the slow end: 300
+  points took 41 to 49 ms and 65 to 66 ms; 1,000 points 66 to 70 ms and 302 to
+  309 ms; 5,000 points 277 to 301 ms and about 1.3 s. A second run of the
+  script differed by about 10%. The numbers time the fit alone, not the checks
+  before it or the drawing after it. A few hundred points
   are unnoticeable; with thousands, each update can freeze the page for about
   a second, so send updates rarely (not on every keystroke or token) or keep
   the set to the points that matter. Highlights and resizes do not fit again.
@@ -1987,8 +1990,8 @@ out by mounting with `provenance: false`. Only that exact value does it; without
 the option, or with any other value, the block is there. If you set it, the
 facts are yours to show, including the sentence that a projection is a shadow of
 the space. The search panel's "Search" row, which says whether a visitor's text
-was sent to your embedder, is part of the block and is left out with it, so that
-statement is yours to make too. The still strip never shows any of this, so the
+was sent to your embedder, is part of the block and is left out with it. The
+search panel's own note about where typed text goes stays in the panel. The still strip never shows any of this, so the
 same holds for a page that uses it.
 
 ## Reproducible views
