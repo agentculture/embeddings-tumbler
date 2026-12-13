@@ -648,9 +648,10 @@ page can fold it away with a control of its own. Call
       });
       // One value per point: here its place in the file, oldest first. The strip colours
       // the lowest value cool and the highest warm; what the value means is the page's to say.
-      const order = {};
+      // A Map, so any id works as a key (an id such as "__proto__" included).
+      const order = new Map();
       ids.forEach(function (id, i) {
-        order[id] = i;
+        order.set(id, i);
       });
       strip.tone(order);
       highlightNext();
@@ -748,7 +749,8 @@ give the same picture. It is drawn again when you call `update` (a replace or an
 append), `highlight` or `tone`, and when the element changes size, never
 otherwise.
 
-- **Colours.** Every dot is `--tumbler-foreground` at 30% opacity; the points
+- **Colours.** Every dot without a value (see Tone below) is
+  `--tumbler-foreground` at 30% opacity; the points
   you name with `highlight(ids)` (or the `highlight` option) are drawn on top in
   `--tumbler-accent`. The highlight is kept by id across updates. The strip's
   canvas is transparent, so the band behind it is your page's.
@@ -758,9 +760,13 @@ otherwise.
   colours each unlit dot from a cool slate blue (lowest) to a warm clay
   (highest), in 16 steps, more opaque as the value rises; the example above
   gives each point its place in the file. Lit dots stay in the accent, on top.
-  A point with no value stays faint; a value that is not a finite number, and
-  an id not in the data, are ignored; `tone(null)` clears them all. Values are
-  kept by id across updates, and a point that leaves the data loses its value.
+  A point with no value stays faint; a value that is not a finite number is
+  ignored; `tone(null)` clears them all. Pass a `Map` or a plain object;
+  anything else (a class instance, an array) clears the values too. Once the
+  strip holds data, `tone()` keeps only the ids in it, so an id added later by
+  an append has no value until you give one; values given before the first
+  `update` wait for it. Values are kept by id across updates, and a point that
+  leaves the data loses its value.
   The two ends are `--tumbler-still-cool` and `--tumbler-still-warm`; their
   defaults, `rgb(74, 110, 150)` and `rgb(176, 92, 58)`, are for a light page
   and do not change on a dark one, where `rgb(120, 160, 200)` and

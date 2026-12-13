@@ -51,9 +51,10 @@
       });
       // One value per point: here its place in the file, oldest first. The strip colours
       // the lowest value cool and the highest warm; what the value means is the page's to say.
-      const order = {};
+      // A Map, so any id works as a key (an id such as "__proto__" included).
+      const order = new Map();
       ids.forEach(function (id, i) {
-        order[id] = i;
+        order.set(id, i);
       });
       strip.tone(order);
       highlightNext();

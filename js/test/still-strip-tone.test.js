@@ -13,6 +13,8 @@ const api = loadAssembled();
 const ET = api._internal;
 const FAINT = "rgba(18, 48, 31, " + ET.strip.DIM_ALPHA + ")";
 const ACCENT = "rgb(0, 104, 74)";
+const COOL_END = "rgba(74, 110, 150, 0.35)"; // step 0 with the default ends
+const WARM_END = "rgba(176, 92, 58, 0.8)"; // the last step with the default ends
 
 function setup(mountOpts) {
   const dom = makeFakeDom();
@@ -63,8 +65,8 @@ test("tone(values) colours dots by value in a few colour steps, one path per ste
   const f = fills(s, h);
   assert.strictEqual(f.length, ET.strip.TONE_STEPS, "one fill per colour step, not per dot");
   assert.strictEqual(f.reduce((a, x) => a + x[1], 0), 200);
-  assert.strictEqual(f[0][0], "rgba(74, 110, 150, 0.35)", "the lowest value: the cool end");
-  assert.strictEqual(f.at(-1)[0], "rgba(176, 92, 58, 0.8)", "the highest value: the warm end");
+  assert.strictEqual(f[0][0], COOL_END, "the lowest value: the cool end");
+  assert.strictEqual(f.at(-1)[0], WARM_END, "the highest value: the warm end");
   assert.strictEqual(h.info().toned, 200);
 });
 
@@ -75,7 +77,7 @@ test("values are any finite numbers, scaled to the range present", () => {
   const f = fills(s, h);
   assert.deepStrictEqual(
     f.map((x) => x[0]),
-    ["rgba(74, 110, 150, 0.35)", ET.strip.toneStyle(ET.strip.toneStep(0.5)), "rgba(176, 92, 58, 0.8)"]
+    [COOL_END, ET.strip.toneStyle(ET.strip.toneStep(0.5)), WARM_END]
   );
 });
 
@@ -85,7 +87,7 @@ test("a single value, or all values equal, is drawn at the warm end", () => {
   h.tone({ p00002: 42 });
   assert.deepStrictEqual(fills(s, h), [
     [FAINT, 3],
-    ["rgba(176, 92, 58, 0.8)", 1],
+    [WARM_END, 1],
   ]);
 });
 
@@ -150,15 +152,18 @@ test("the two ends come from --tumbler-still-cool and --tumbler-still-warm", () 
   assert.strictEqual(f.at(-1)[0], "rgba(224, 150, 110, 0.8)");
 });
 
-test("the colour steps: step k mixes the ends at k / (steps - 1), opacity 0.35 to 0.8", () => {
+test("the colour steps: equal bins; step k mixes the ends at k / (steps - 1), opacity 0.35 to 0.8", () => {
   const S = ET.strip.TONE_STEPS;
   assert.strictEqual(ET.strip.toneStep(0), 0);
+  assert.strictEqual(ET.strip.toneStep(1 / S - 1e-9), 0);
+  assert.strictEqual(ET.strip.toneStep(1 / S), 1);
+  assert.strictEqual(ET.strip.toneStep(0.5), S / 2);
+  assert.strictEqual(ET.strip.toneStep(1 - 1 / S), S - 1);
   assert.strictEqual(ET.strip.toneStep(1), S - 1);
-  assert.strictEqual(ET.strip.toneStep(0.5), Math.round((S - 1) / 2));
   const cool = [74 / 255, 110 / 255, 150 / 255];
   const warm = [176 / 255, 92 / 255, 58 / 255];
-  assert.strictEqual(ET.strip.toneStyle(0, cool, warm), "rgba(74, 110, 150, 0.35)");
-  assert.strictEqual(ET.strip.toneStyle(S - 1, cool, warm), "rgba(176, 92, 58, 0.8)");
+  assert.strictEqual(ET.strip.toneStyle(0, cool, warm), COOL_END);
+  assert.strictEqual(ET.strip.toneStyle(S - 1, cool, warm), WARM_END);
 });
 
 test("a destroyed strip ignores tone", () => {
@@ -174,4 +179,71 @@ test("tone asks for no animation frame and no timer", () => {
   assert.strictEqual(dom.pendingFrames(), 0);
   assert.strictEqual(dom.pendingTimers(), 0);
   assert.strictEqual(h._strip.root.textContent, "");
+});
+
+test("the widest finite range does not overflow: the lowest is in the first step, the highest in the last", () => {
+  const { h, s } = setup();
+  h.update(makeSet({ n: 3, d: 4 }));
+  h.tone({ p00000: -1.7e308, p00001: 0, p00002: 1.7e308 });
+  assert.deepStrictEqual(Array.from(s.step), [0, ET.strip.TONE_STEPS / 2, ET.strip.TONE_STEPS - 1]);
+  h.tone({ p00000: -Number.MAX_VALUE, p00002: Number.MAX_VALUE });
+  assert.deepStrictEqual(Array.from(s.step), [0, -1, ET.strip.TONE_STEPS - 1]);
+});
+
+test("once there is data, tone() keeps only ids in the data; an append does not colour a dropped id", () => {
+  const { h, s } = setup();
+  h.update(makeSet({ n: 3, d: 4 }));
+  assert.strictEqual(h.tone({ p00000: 1, q00000: 2 }), 1);
+  assert.deepStrictEqual(Array.from(s.values.keys()), ["p00000"]);
+  h.update(makeSet({ n: 1, d: 4, op: "append", idPrefix: "q" }));
+  assert.strictEqual(h.info().toned, 1, "q00000 arrived after tone() and has no value");
+});
+
+test("values given before any data wait for the first update", () => {
+  const { h } = setup();
+  assert.strictEqual(h.tone({ p00000: 1, p00001: 2, zz: 3 }), 0);
+  h.update(makeSet({ n: 2, d: 4 }));
+  assert.strictEqual(h.info().toned, 2);
+  assert.deepStrictEqual(Array.from(h._strip.values.keys()), ["p00000", "p00001"]);
+});
+
+test("only a Map or a plain object gives values: a class instance or typed array clears", () => {
+  const { h } = setup();
+  h.update(makeSet({ n: 3, d: 4 }));
+  class Holder {
+    constructor() {
+      this.p00000 = 1;
+    }
+  }
+  const bare = Object.create(null);
+  bare.p00001 = 4;
+  bare.p00002 = 5;
+  assert.strictEqual(h.tone(bare), 2, "an object with no prototype is plain");
+  assert.strictEqual(h.tone(new Holder()), 0);
+  assert.strictEqual(h.tone(new Float64Array([1, 2, 3])), 0);
+  assert.strictEqual(h.info().toned, 0);
+});
+
+test("a Map or a plain object from another realm is accepted", () => {
+  const vm = require("node:vm");
+  const other = vm.runInNewContext('({ map: new Map([["p00000", 1], ["p00001", 2]]), plain: { p00002: 3 } })');
+  const { h } = setup();
+  h.update(makeSet({ n: 3, d: 4 }));
+  assert.strictEqual(h.tone(other.map), 2);
+  assert.strictEqual(h.tone(other.plain), 1);
+});
+
+test("a refused update leaves the tone as it was", () => {
+  const { h, s } = setup();
+  h.update(makeSet({ n: 6, d: 4 }));
+  h.tone(byOrder(6));
+  const before = [Array.from(s.step), Array.from(s.values.entries()), s.toneCount];
+  assert.strictEqual(h.update(makeSet({ n: 2, d: 9, op: "append", idPrefix: "z" })).ok, false);
+  assert.deepStrictEqual([Array.from(s.step), Array.from(s.values.entries()), s.toneCount], before);
+  const huge = makeSet({ n: 6, d: 4 });
+  huge.vectors[0] = 3.4e38;
+  huge.vectors[4] = -3.4e38;
+  huge.vectors[8] = -3.4e38;
+  assert.strictEqual(h.update(huge).code, "mode-failed");
+  assert.deepStrictEqual([Array.from(s.step), Array.from(s.values.entries()), s.toneCount], before);
 });

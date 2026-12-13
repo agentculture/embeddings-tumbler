@@ -18014,7 +18014,7 @@ ET.api.registerMode = function (definition) {
 //   EmbeddingsTumbler.update(el, data), destroy(el) and get(el) work on it too.
 //
 // One frame of a seeded linear projection, drawn as dots on a 2-D canvas. It is drawn
-// again only when the data, the highlight or the element's size changes, and the same
+// again only when the data, the highlight, the tone or the element's size changes, and the same
 // points and seed always give the same picture. Nothing moves: there is no animation
 // frame and no timer. It shows no text and no control, takes no keyboard focus and no
 // pointer input, and makes no network request. The data is checked by ET.contract,
@@ -18162,19 +18162,47 @@ ET.strip = (function () {
   // The host's values as id -> finite number. A Map or a plain object (own keys only); anything
   // else is no values. Keys that are not strings and values that are not finite numbers are
   // left out, as highlight leaves out ids it cannot use.
+  function tagOf(x) {
+    return Object.prototype.toString.call(x);
+  }
+
+  // A Map, from this realm or another (an iframe's).
+  function isMap(x) {
+    return x instanceof Map || (tagOf(x) === "[object Map]" && typeof x.entries === "function");
+  }
+
+  // A plain object: its prototype is Object.prototype (this realm's or another's) or null.
+  // A class instance, an array or a typed array is not one.
+  function isPlain(x) {
+    var proto = Object.getPrototypeOf(x);
+    if (proto === null || proto === Object.prototype) return true;
+    return Object.getPrototypeOf(proto) === null && tagOf(x) === "[object Object]";
+  }
+
   function valueMap(values) {
     var out = new Map();
-    if (!values || typeof values !== "object" || Array.isArray(values)) return out;
-    var pairs = values instanceof Map ? values : Object.entries(values);
+    if (!values || typeof values !== "object") return out;
+    var pairs = null;
+    if (isMap(values)) pairs = values.entries();
+    else if (isPlain(values)) pairs = Object.entries(values);
+    if (!pairs) return out;
     for (var [id, value] of pairs) {
       if (typeof id === "string" && typeof value === "number" && Number.isFinite(value)) out.set(id, value);
     }
     return out;
   }
 
-  // The colour step of a value already brought into [0, 1].
+  // The colour step of a value already brought into [0, 1]: TONE_STEPS bins of equal width,
+  // the top one closed, so the lowest value is in the first step and the highest in the last.
   function toneStep(t) {
-    return Math.round(t * (TONE_STEPS - 1));
+    return Math.max(0, Math.min(TONE_STEPS - 1, Math.floor(t * TONE_STEPS)));
+  }
+
+  // Where x lies between lo and hi, in [0, 1]. Halves first, so that no difference of two
+  // finite numbers overflows (hi - lo can exceed the largest double; hi / 2 - lo / 2 cannot).
+  function scaled(x, lo, hi) {
+    var span = hi / 2 - lo / 2;
+    return span > 0 ? (x / 2 - lo / 2) / span : 1;
   }
 
   // The fill of step k: the ends mixed at k / (steps - 1), opacity rising with it.
@@ -18201,17 +18229,17 @@ ET.strip = (function () {
       if (v < lo) lo = v;
       if (v > hi) hi = v;
     }
-    var span = hi - lo;
     for (var i = 0; i < ids.length; i++) {
       var x = s.values.get(ids[i]);
       if (x === undefined) continue;
-      s.step[i] = span > 0 ? toneStep((x - lo) / span) : TONE_STEPS - 1;
+      s.step[i] = toneStep(scaled(x, lo, hi));
       s.toneCount++;
     }
   }
 
-  // After an update: a point that left the data loses its value (a value given before any
-  // data, by the option or tone(), waits for the first update).
+  // Only points in the data keep a value: after an update (a point that left the data loses
+  // its value) and in tone() once there is data. Values given before any data, by the option
+  // or tone(), wait for the first update.
   function keepPresent(s) {
     var present = new Set(s.set.ids);
     for (var id of Array.from(s.values.keys())) if (!present.has(id)) s.values.delete(id);
@@ -18220,6 +18248,7 @@ ET.strip = (function () {
   function setTone(s, values) {
     if (s.destroyed) return 0;
     s.values = valueMap(values);
+    if (s.set) keepPresent(s);
     retone(s);
     draw(s);
     return s.toneCount;

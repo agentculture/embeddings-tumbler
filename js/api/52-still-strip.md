@@ -7,7 +7,7 @@ chunk of it), and the page folds it away with a control of its own. The moving
 viewer (`mount`) is unchanged by it.
 
 It draws **one frame of a seeded linear projection**, and draws it again only
-when the data, the highlight or the element's size changes. The same points and
+when the data, the highlight, the tone or the element's size changes. The same points and
 the same seed always give the same picture.
 
 What it never does:
@@ -56,8 +56,8 @@ All optional, read once.
 |--------|---------|---------|
 | `element` | element | The host element. |
 | `update(data)` | result | Replace or append, checked by the same data contract as the viewer, with the same codes and messages. `{ ok: true, op, count, added }`, or the refusal, with the picture left as it was. Never throws for bad data. |
-| `highlight(ids)` | number | Draw the points with these ids in the accent colour, and every other point faint. Ids are strings; anything else, and ids not in the data, are ignored. `[]` lights none. Returns how many points are lit. The highlight is kept by id across updates. |
-| `tone(values)` | number | Give each point a value: a `Map` or a plain object from point id to a number (a time, an order). Unlit points with a value are coloured from the cool end (lowest) to the warm end (highest), see "Tone" below. Any finite numbers: the strip scales them to the range present among the points in the data, and draws all at the warm end when they are all equal. A key that is not a string, a value that is not a finite number (`NaN`, `Infinity`, a numeric string) and an id not in the data are ignored. A point with no value is drawn as without tone, faint in the foreground. `null`, `{}` or anything that is not a `Map` or plain object clears every value. Returns how many points in the data have a value. Values are kept by id across updates; an update drops the value of a point that is no longer in the data. |
+| `highlight(ids)` | number | Draw the points with these ids in the accent colour, on top; every other point is drawn faint, or in its tone when it has a value. Ids are strings; anything else, and ids not in the data, are ignored. `[]` lights none. Returns how many points are lit. The highlight is kept by id across updates. |
+| `tone(values)` | number | Give each point a value: a `Map` (from any realm) or a plain object (its prototype `Object.prototype` or `null`) from point id to a number (a time, an order); anything else, a class instance, an array or a typed array included, clears every value. Unlit points with a value are coloured from the cool end (lowest) to the warm end (highest), see "Tone" below. Any finite numbers: the strip scales them to the range present among the points in the data, and draws all at the warm end when they are all equal. A key that is not a string and a value that is not a finite number (`NaN`, `Infinity`, a numeric string) are ignored. Once the strip holds data, only ids in the data are kept, so a later append does not colour an id given before it arrived; values given before the first update are kept until it, then only those in the data stay. A point with no value is drawn as without tone, faint in the foreground. `null` or `{}` clears every value. Returns how many points in the data have a value. Values are kept by id across updates; an update drops the value of a point that is no longer in the data. |
 | `redraw()` | — | Draw again now, reading the theme again. A change of size is noticed by itself (a `ResizeObserver`, or the window's `resize` without one). |
 | `seed()` | number or string | The seed. |
 | `info()` | object | `{ form: "strip", destroyed, seed, count, dimension, model, share, highlighted, toned, drawn: { width, height, dots, lit } }`. `toned` is how many points have a value. `share` is the share of the set's variance the three directions hold; `drawn` is the last drawing, in CSS pixels. |
@@ -74,12 +74,15 @@ All optional, read once.
   Each is stretched to fill the band: 5% of the width is kept clear at each
   side and 14% of the height at the top and the bottom (at least 4 px). A
   direction with no spread puts every point in the middle.
-- Faint dots: `--tumbler-foreground` at 30% opacity, radius 1.2 to 2.5 CSS px.
+- Faint dots (no value): `--tumbler-foreground` at 30% opacity, radius 1.2 to 2.5 CSS px.
   Lit dots: `--tumbler-accent`, radius 2.4 to 3.4 px, drawn on top. Both
   colours follow the viewer's theme rules (`js/api/50-viewer.md`, "Theming"),
   light defaults included.
 - Tone (the owner's choice of 2026-12-13, "C. Cool to warm, muted"): an
-  unlit dot with a value is drawn in one of 16 colour steps. Step `k` mixes
+  unlit dot with a value is drawn in one of 16 colour steps. The range present
+  is cut into 16 bins of equal width (the top one closed), so the lowest value
+  is in the first step and the highest in the last; the scaling halves the
+  numbers first, so even the widest finite range does not overflow. Step `k` mixes
   `--tumbler-still-cool` into `--tumbler-still-warm` at `k / 15`, at opacity
   0.35 rising to 0.80. The defaults are the light page's ramp, slate blue
   `rgb(74, 110, 150)` to clay `rgb(176, 92, 58)`; they do not switch for a dark
