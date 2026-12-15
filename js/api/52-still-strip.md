@@ -92,10 +92,10 @@ All optional, read once.
   in one path, so a redraw costs a fixed number of fills, not one per dot. The
   ramp avoids a red and an amber, which pages use for status; colour stays in
   the dots.
-- The ends are read as colours the page can resolve (hex, `rgb()`, `rgba()`, a
-  named colour, or any form the browser resolves, such as `oklch()` or
-  `color-mix()`). An end whose value cannot be resolved gives that end's
-  default; it is never the inherited text colour. This strictness is the tone
+- The ends are read as hex, `rgb()`, `rgba()`, `hsl()` or a named colour. Any
+  other value gives that end's default; it is never the inherited text
+  colour. That covers a typo, an undefined `var()`, and the forms a browser
+  keeps as written, such as `oklch()` and `color-mix()` (measured in Chromium). This strictness is the tone
   ends' own: the viewer's older theme properties keep their looser reading.
 - A host object that throws when read (a getter, a `Map`-like whose `entries`
   throws) is no values, with no error and no `onError` call, as `highlight`

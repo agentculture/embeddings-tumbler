@@ -774,10 +774,10 @@ otherwise.
   `rgb(224, 150, 110)` read better. Keep them away from the colours your page
   uses for status (a red for failed, an amber for waiting).
   Each end is read as a colour the page can resolve: `#rgb`, `#rrggbb`,
-  `rgb()`, `rgba()`, a named colour, or a form your browser understands such
-  as `oklch()` or `color-mix()`. A value the page cannot resolve (a typo such
-  as `banana`) gives that end's default, never the text colour the strip's
-  element inherits.
+  `rgb()`, `rgba()`, `hsl()` or a named colour. Any other value gives that
+  end's default, never the text colour the strip's element inherits: a typo
+  such as `banana`, an undefined `var()`, and the forms a browser keeps as
+  written, such as `oklch()` and `color-mix()` (measured in Chromium).
 - **What tone does not show.** The colour shows where newer points sit among
   older ones in one picture. The strip fits its directions again on every
   update, so the whole picture can shift from one update to the next: the
