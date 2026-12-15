@@ -156,32 +156,30 @@ MAGENTA = """() => {
   const c = document.querySelector('#strip canvas');
   const px = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
   let n = 0;
-  for (let i = 0; i < px.length; i += 4) if (px[i + 3] > 0 && px[i] > 200 && px[i + 2] > 200 && px[i + 1] < 80) n++;
+  for (let i = 0; i < px.length; i += 4) {
+    if (px[i + 3] > 0 && px[i] > 200 && px[i + 2] > 200 && px[i + 1] < 80) n++;
+  }
   return n;
 }"""
 
 
 def test_an_unreadable_tone_end_gives_the_default_end_not_the_inherited_colour(page):
     """Review of PR 17, finding 1: `banana` must not become the host's text colour."""
-    page.evaluate(
-        f"""() => {{
+    page.evaluate(f"""() => {{
           const el = {STRIP};
           el.style.color = 'rgb(250, 0, 250)';
           el.style.setProperty('--tumbler-still-cool', 'banana');
           EmbeddingsTumbler.get(el).redraw();
-        }}"""
-    )
+        }}""")
     n = page.evaluate(PIXELS)
     assert page.evaluate(MAGENTA) == 0, "the host's text colour became an end of the ramp"
     assert n["cool"] > 100, n
     assert n["warm"] > 100, n
     # Negative control: a readable end in that same colour does show.
-    page.evaluate(
-        f"""() => {{
+    page.evaluate(f"""() => {{
           {STRIP}.style.setProperty('--tumbler-still-cool', 'rgb(250, 0, 250)');
           EmbeddingsTumbler.get({STRIP}).redraw();
-        }}"""
-    )
+        }}""")
     assert page.evaluate(MAGENTA) > 50
 
 
