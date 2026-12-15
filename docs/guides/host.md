@@ -767,11 +767,17 @@ otherwise.
   an append has no value until you give one; values given before the first
   `update` wait for it. Values are kept by id across updates, and a point that
   leaves the data loses its value.
+  `info().toned` counts every point that has a value, lit ones included.
   The two ends are `--tumbler-still-cool` and `--tumbler-still-warm`; their
   defaults, `rgb(74, 110, 150)` and `rgb(176, 92, 58)`, are for a light page
   and do not change on a dark one, where `rgb(120, 160, 200)` and
   `rgb(224, 150, 110)` read better. Keep them away from the colours your page
   uses for status (a red for failed, an amber for waiting).
+  Each end is read as a colour the page can resolve: `#rgb`, `#rrggbb`,
+  `rgb()`, `rgba()`, a named colour, or a form your browser understands such
+  as `oklch()` or `color-mix()`. A value the page cannot resolve (a typo such
+  as `banana`) gives that end's default, never the text colour the strip's
+  element inherits.
 - **What tone does not show.** The colour shows where newer points sit among
   older ones in one picture. The strip fits its directions again on every
   update, so the whole picture can shift from one update to the next: the

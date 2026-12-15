@@ -173,12 +173,18 @@ ET.strip = (function () {
   function valueMap(values) {
     var out = new Map();
     if (!values || typeof values !== "object") return out;
-    var pairs = null;
-    if (isMap(values)) pairs = values.entries();
-    else if (isPlain(values)) pairs = Object.entries(values);
-    if (!pairs) return out;
-    for (var [id, value] of pairs) {
-      if (typeof id === "string" && typeof value === "number" && Number.isFinite(value)) out.set(id, value);
+    try {
+      var pairs = null;
+      if (isMap(values)) pairs = values.entries();
+      else if (isPlain(values)) pairs = Object.entries(values);
+      if (!pairs) return out;
+      for (var [id, value] of pairs) {
+        if (typeof id === "string" && typeof value === "number" && Number.isFinite(value)) out.set(id, value);
+      }
+    } catch {
+      // A host object that throws when read (a getter, a Map-like whose entries throws) is no
+      // values, as highlight treats a list it cannot use.
+      return new Map();
     }
     return out;
   }

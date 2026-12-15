@@ -60,7 +60,7 @@ All optional, read once.
 | `tone(values)` | number | Give each point a value: a `Map` (from any realm) or a plain object (its prototype `Object.prototype` or `null`) from point id to a number (a time, an order); anything else, a class instance, an array or a typed array included, clears every value. Unlit points with a value are coloured from the cool end (lowest) to the warm end (highest), see "Tone" below. Any finite numbers: the strip scales them to the range present among the points in the data, and draws all at the warm end when they are all equal. A key that is not a string and a value that is not a finite number (`NaN`, `Infinity`, a numeric string) are ignored. Once the strip holds data, only ids in the data are kept, so a later append does not colour an id given before it arrived; values given before the first update are kept until it, then only those in the data stay. A point with no value is drawn as without tone, faint in the foreground. `null` or `{}` clears every value. Returns how many points in the data have a value. Values are kept by id across updates; an update drops the value of a point that is no longer in the data. |
 | `redraw()` | — | Draw again now, reading the theme again. A change of size is noticed by itself (a `ResizeObserver`, or the window's `resize` without one). |
 | `seed()` | number or string | The seed. |
-| `info()` | object | `{ form: "strip", destroyed, seed, count, dimension, model, share, highlighted, toned, drawn: { width, height, dots, lit } }`. `toned` is how many points have a value. `share` is the share of the set's variance the three directions hold; `drawn` is the last drawing, in CSS pixels. |
+| `info()` | object | `{ form: "strip", destroyed, seed, count, dimension, model, share, highlighted, toned, drawn: { width, height, dots, lit } }`. `toned` is how many points in the data have a value, including highlighted ones (which are drawn in the accent, not in their tone). `share` is the share of the set's variance the three directions hold; `drawn` is the last drawing, in CSS pixels. |
 | `destroy()` | boolean | As `destroy(el)`: removes the strip's element, disconnects its observer and removes its listener. |
 
 ## The picture
@@ -92,6 +92,17 @@ All optional, read once.
   in one path, so a redraw costs a fixed number of fills, not one per dot. The
   ramp avoids a red and an amber, which pages use for status; colour stays in
   the dots.
+- The ends are read as colours the page can resolve (hex, `rgb()`, `rgba()`, a
+  named colour, or any form the browser resolves, such as `oklch()` or
+  `color-mix()`). An end whose value cannot be resolved gives that end's
+  default; it is never the inherited text colour. This strictness is the tone
+  ends' own: the viewer's older theme properties keep their looser reading.
+- A host object that throws when read (a getter, a `Map`-like whose `entries`
+  throws) is no values, with no error and no `onError` call, as `highlight`
+  treats a list it cannot use.
+- A range so narrow that half the difference of its ends is zero (two values
+  of subnormal size, such as 0 and 5e-324) collapses: every point is at the
+  warm end.
 - What tone shows: where newer points sit among older ones **in one
   picture**. The strip fits its directions again on every update, so the
   picture can shift between updates; the colour is not a record of how points

@@ -247,3 +247,93 @@ test("a refused update leaves the tone as it was", () => {
   assert.strictEqual(h.update(huge).code, "mode-failed");
   assert.deepStrictEqual([Array.from(s.step), Array.from(s.values.entries()), s.toneCount], before);
 });
+
+// ---------- the review of PR 17 ----------
+
+test("values that throw when read are no values, from tone() and from the mount option", () => {
+  const trap = {};
+  Object.defineProperty(trap, "p00000", {
+    enumerable: true,
+    get() {
+      throw new Error("host getter");
+    },
+  });
+  const fakeMap = Object.create(Map.prototype);
+  Object.defineProperty(fakeMap, Symbol.toStringTag, { value: "Map" });
+  fakeMap.entries = () => {
+    throw new Error("host entries");
+  };
+  const lying = { [Symbol.toStringTag]: "Map", entries: () => { throw new Error("host entries"); } };
+  const { h } = setup({ tone: trap });
+  h.update(makeSet({ n: 4, d: 4 }));
+  assert.strictEqual(h.info().toned, 0, "the option with a throwing getter is no values");
+  h.tone(byOrder(4));
+  assert.strictEqual(h.info().toned, 4);
+  for (const bad of [trap, fakeMap, lying]) {
+    assert.doesNotThrow(() => h.tone(bad));
+    assert.strictEqual(h.info().toned, 0, "a throwing read clears, as an unusable value does");
+  }
+  assert.doesNotThrow(() => setup({ tone: fakeMap }));
+});
+
+// A browser's rule for the probe, in the fake: a colour the page cannot resolve is not kept by
+// the style (the declaration is dropped), and a probe whose own colour is empty shows the colour
+// it inherits from its parent, here the host's.
+function browserLike(dom, el) {
+  const make = dom.document.createElement.bind(dom.document);
+  dom.document.createElement = (tag) => {
+    const node = make(tag);
+    let own = "";
+    Object.defineProperty(node.style, "color", {
+      get: () => own,
+      set: (v) => {
+        own = /^(rgb|#)/.test(String(v)) ? String(v) : "";
+      },
+      configurable: true,
+    });
+    return node;
+  };
+  dom.window.getComputedStyle = (n) => ({
+    getPropertyValue(name) {
+      for (let x = n; x && x.style; x = x.parentNode) {
+        const v = x.style.getPropertyValue(name);
+        if (v) return v;
+      }
+      return "";
+    },
+    color: n.style.color || el.style.color || "",
+  });
+}
+
+test("an end the page cannot resolve as a colour gives that end's default, not the inherited colour", () => {
+  const { dom, el, h, s } = setup();
+  browserLike(dom, el);
+  el.style.color = "rgb(250, 0, 250)";
+  el.style.setProperty("--tumbler-still-cool", "banana");
+  el.style.setProperty("--tumbler-still-warm", "#e0966e");
+  h.update(makeSet({ n: 5, d: 4 }));
+  h.tone(byOrder(5));
+  const f = fills(s, h);
+  assert.strictEqual(f[0][0], COOL_END, "banana: the default cool end");
+  assert.strictEqual(f.at(-1)[0], "rgba(224, 150, 110, 0.8)", "a hex end is still read");
+  el.style.setProperty("--tumbler-still-cool", "rgb(120, 160, 200)");
+  el.style.setProperty("--tumbler-still-warm", "not-a-colour");
+  const g = fills(s, h);
+  assert.strictEqual(g[0][0], "rgba(120, 160, 200, 0.35)");
+  assert.strictEqual(g.at(-1)[0], WARM_END, "an unreadable warm end is the default warm end");
+});
+
+test("toned counts the points that have a value, lit or not (highlighted ones are drawn in the accent)", () => {
+  const { h } = setup({ tone: byOrder(10), highlight: ["p00000", "p00001", "p00002"] });
+  h.update(makeSet({ n: 10, d: 4 }));
+  assert.strictEqual(h.info().toned, 10);
+  assert.strictEqual(h.info().highlighted, 3);
+  assert.strictEqual(h.info().drawn.lit, 3);
+});
+
+test("a range of subnormal size collapses: both points are at the warm end", () => {
+  const { h, s } = setup();
+  h.update(makeSet({ n: 2, d: 4 }));
+  h.tone({ p00000: 0, p00001: Number.MIN_VALUE });
+  assert.deepStrictEqual(Array.from(s.step), [15, 15]);
+});
