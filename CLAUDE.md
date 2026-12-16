@@ -109,9 +109,7 @@ The owner's sign-off is at the end of `docs/reference-differences.md`; the
 delivery summary is `(planned)`.
 
 The still strip and the provenance option were **released in 0.14.0** (task t6
-of culture-agents' D5 plan, obligation o12); the strip's tone is built on the
-branch `feat/strip-tone` for 0.15.0 and its release is `(planned)` until the
-branch is merged. The still strip
+of culture-agents' D5 plan, obligation o12); the strip's tone was released in 0.15.0. The still strip
 is a second form of the viewer in the same core file,
 `EmbeddingsTumbler.mountStrip(el, options)` (`js/src/52-still-strip.js`,
 interface `js/api/52-still-strip.md`): a band of dots that does not move, shows

@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/). This project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.15.1] - 2026-12-16
+
+### Fixed
+
+- A test helper (`js/test/helpers/fake-dom.js`): the two observer stand-ins declare `targets` and `disconnected` as class fields. SonarCloud reported four open issues on main for them (rule S7757), which failed the Tests workflow on main after 0.15.0; nothing shipped changes.
+
 ## [0.15.0] - 2026-12-13
 
 ### Added
