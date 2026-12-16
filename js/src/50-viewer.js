@@ -748,7 +748,11 @@ ET.viewer = (function () {
 
   // ---------- theme ----------
 
-  function readTheme(v) {
+  // `extra`: more colour properties to read (the still strip's tone ends), returned by name in
+  // t.extra, each null when unset or unreadable. The viewer passes none. An extra property is
+  // read strictly: a value the page cannot resolve as a colour is null, never the host's
+  // inherited text colour (the existing properties keep their older, looser probe).
+  function readTheme(v, extra) {
     var cs = null;
     try {
       cs = typeof v.win?.getComputedStyle === "function" ? v.win.getComputedStyle(v.root) : null;
@@ -761,12 +765,12 @@ ET.viewer = (function () {
       var s = cs.getPropertyValue(name);
       return typeof s === "string" ? s.trim() : "";
     }
-    function colour(name) {
+    function colour(name, strict) {
       var s = raw(name);
       if (!s) return null;
       var c = parseColour(s);
       if (c) return c;
-      return probeColour(v, s);
+      return probeColour(v, s, strict);
     }
     var bg = colour("--tumbler-background");
     var light = bg ? luminance(bg) > 0.5 : false;
@@ -792,18 +796,23 @@ ET.viewer = (function () {
     // The search colours the relative overlay strokes with (the panel's custom properties).
     t.searches = [];
     for (var j = 0; j < SEARCH_DEFAULTS_DARK.length; j++) t.searches.push(colour("--tumbler-search-" + (j + 1)));
+    t.extra = {};
+    for (var name of extra || []) t.extra[name] = colour(name, true);
     return t;
   }
 
   // Resolve a named or otherwise unparsed colour through the browser: set it on a
   // hidden probe inside the viewer and read the computed value.
-  function probeColour(v, s) {
+  // `strict`: a value the style drops as invalid is no colour (the probe would otherwise show
+  // the colour it inherits).
+  function probeColour(v, s, strict) {
     if (!v.root || typeof v.win?.getComputedStyle !== "function") return null;
     var probe = null;
     try {
       probe = v.doc.createElement("span");
       probe.style.display = "none";
       probe.style.color = s;
+      if (strict && !probe.style.color) return null;
       v.root.appendChild(probe);
       var c = parseColour(String(v.win.getComputedStyle(probe).color || ""));
       return c;

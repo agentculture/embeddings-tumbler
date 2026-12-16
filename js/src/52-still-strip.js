@@ -5,7 +5,7 @@
 //   EmbeddingsTumbler.update(el, data), destroy(el) and get(el) work on it too.
 //
 // One frame of a seeded linear projection, drawn as dots on a 2-D canvas. It is drawn
-// again only when the data, the highlight or the element's size changes, and the same
+// again only when the data, the highlight, the tone or the element's size changes, and the same
 // points and seed always give the same picture. Nothing moves: there is no animation
 // frame and no timer. It shows no text and no control, takes no keyboard focus and no
 // pointer input, and makes no network request. The data is checked by ET.contract,
@@ -24,7 +24,16 @@ ET.strip = (function () {
   var MAX_PIXEL_RATIO = 2;
   var HEIGHT = "64px"; // the band's height when the host sets no --tumbler-still-height
   var LABEL = "Embedding space";
-  var DEFAULTS = { seed: 1, highlight: null, onError: null };
+  // The tone (the owner's choice of 2026-12-13, "C. Cool to warm, muted"): a value per point,
+  // given by the host, colours an unlit dot from the cool end to the warm end, its opacity rising
+  // with the value. Dots are grouped into TONE_STEPS colour steps, one path each.
+  var TONE_STEPS = 16;
+  var TONE_ALPHA = [0.35, 0.8];
+  var COOL_PROP = "--tumbler-still-cool";
+  var WARM_PROP = "--tumbler-still-warm";
+  var COOL = [74 / 255, 110 / 255, 150 / 255]; // slate blue, the light page's default
+  var WARM = [176 / 255, 92 / 255, 58 / 255]; // clay
+  var DEFAULTS = { seed: 1, highlight: null, tone: null, onError: null };
   var DESTROYED = { ok: false, code: "destroyed", message: "This strip has been destroyed." };
 
   // Registry of live strips, keyed by element (the viewer keeps its own).
@@ -139,6 +148,109 @@ ET.strip = (function () {
     }
   }
 
+  // ---------- tone ----------
+
+  // The host's values as id -> finite number. A Map or a plain object (own keys only); anything
+  // else is no values. Keys that are not strings and values that are not finite numbers are
+  // left out, as highlight leaves out ids it cannot use.
+  function tagOf(x) {
+    return Object.prototype.toString.call(x);
+  }
+
+  // A Map, from this realm or another (an iframe's).
+  function isMap(x) {
+    return x instanceof Map || (tagOf(x) === "[object Map]" && typeof x.entries === "function");
+  }
+
+  // A plain object: its prototype is Object.prototype (this realm's or another's) or null.
+  // A class instance, an array or a typed array is not one.
+  function isPlain(x) {
+    var proto = Object.getPrototypeOf(x);
+    if (proto === null || proto === Object.prototype) return true;
+    return Object.getPrototypeOf(proto) === null && tagOf(x) === "[object Object]";
+  }
+
+  function valueMap(values) {
+    var out = new Map();
+    if (!values || typeof values !== "object") return out;
+    try {
+      var pairs = null;
+      if (isMap(values)) pairs = values.entries();
+      else if (isPlain(values)) pairs = Object.entries(values);
+      if (!pairs) return out;
+      for (var [id, value] of pairs) {
+        if (typeof id === "string" && typeof value === "number" && Number.isFinite(value)) out.set(id, value);
+      }
+    } catch {
+      // A host object that throws when read (a getter, a Map-like whose entries throws) is no
+      // values, as highlight treats a list it cannot use.
+      return new Map();
+    }
+    return out;
+  }
+
+  // The colour step of a value already brought into [0, 1]: TONE_STEPS bins of equal width,
+  // the top one closed, so the lowest value is in the first step and the highest in the last.
+  function toneStep(t) {
+    return Math.max(0, Math.min(TONE_STEPS - 1, Math.floor(t * TONE_STEPS)));
+  }
+
+  // Where x lies between lo and hi, in [0, 1]. Halves first, so that no difference of two
+  // finite numbers overflows (hi - lo can exceed the largest double; hi / 2 - lo / 2 cannot).
+  function scaled(x, lo, hi) {
+    var span = hi / 2 - lo / 2;
+    return span > 0 ? (x / 2 - lo / 2) / span : 1;
+  }
+
+  // The fill of step k: the ends mixed at k / (steps - 1), opacity rising with it.
+  function toneStyle(k, cool, warm) {
+    var t = k / (TONE_STEPS - 1);
+    var a = cool || COOL;
+    var b = warm || WARM;
+    var c = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+    var alpha = Math.round((TONE_ALPHA[0] + (TONE_ALPHA[1] - TONE_ALPHA[0]) * t) * 1000) / 1000;
+    return ET.viewer.cssRgb(c, alpha);
+  }
+
+  // Each point's step (-1: no value), from the values of the points in the data, scaled to
+  // the range present among them. All equal (or one value): the warm end.
+  function retone(s) {
+    var ids = s.set ? s.set.ids : [];
+    s.step = new Int8Array(ids.length).fill(-1);
+    s.toneCount = 0;
+    var lo = Infinity;
+    var hi = -Infinity;
+    for (var id of ids) {
+      var v = s.values.get(id);
+      if (v === undefined) continue;
+      if (v < lo) lo = v;
+      if (v > hi) hi = v;
+    }
+    for (var i = 0; i < ids.length; i++) {
+      var x = s.values.get(ids[i]);
+      if (x === undefined) continue;
+      s.step[i] = toneStep(scaled(x, lo, hi));
+      s.toneCount++;
+    }
+  }
+
+  // Only points in the data keep a value: after an update (a point that left the data loses
+  // its value) and in tone() once there is data. Values given before any data, by the option
+  // or tone(), wait for the first update.
+  function keepPresent(s) {
+    var present = new Set(s.set.ids);
+    for (var id of Array.from(s.values.keys())) if (!present.has(id)) s.values.delete(id);
+  }
+
+  function setTone(s, values) {
+    if (s.destroyed) return 0;
+    s.values = valueMap(values);
+    if (s.set) keepPresent(s);
+    retone(s);
+    draw(s);
+    return s.toneCount;
+  }
+
   // ---------- drawing ----------
 
   function pixelRatio(s) {
@@ -146,17 +258,27 @@ ET.strip = (function () {
     return Math.min(MAX_PIXEL_RATIO, Math.max(1, r));
   }
 
-  function fillDots(ctx, at, lit, want) {
+  // The points in drawing order: [0] faint (no value), [1 .. TONE_STEPS] the colour steps from
+  // cool to warm, [TONE_STEPS + 1] lit. Later groups are drawn on top.
+  function groups(s) {
+    var out = Array.from({ length: TONE_STEPS + 2 }, function () {
+      return [];
+    });
+    for (var i = 0; i < s.lit.length; i++) out[s.lit[i] ? TONE_STEPS + 1 : s.step[i] + 1].push(i);
+    return out;
+  }
+
+  // One path and one fill for a group of dots.
+  function fillDots(ctx, at, list, style) {
+    if (!list.length) return 0;
+    ctx.fillStyle = style;
     ctx.beginPath();
-    var n = 0;
-    for (var i = 0; i < at.x.length; i++) {
-      if (lit[i] !== want) continue;
+    for (var i of list) {
       ctx.moveTo(at.x[i] + at.r[i], at.y[i]);
       ctx.arc(at.x[i], at.y[i], at.r[i], 0, TAU);
-      n++;
     }
-    if (n) ctx.fill();
-    return n;
+    ctx.fill();
+    return list.length;
   }
 
   function draw(s) {
@@ -169,15 +291,17 @@ ET.strip = (function () {
     s.drawn = { width: W, height: H, dots: 0, lit: 0 };
     var ctx = W > 0 && H > 0 && s.layout ? s.canvas.getContext("2d") : null;
     if (!ctx) return;
-    var theme = ET.viewer.readTheme(s);
+    var theme = ET.viewer.readTheme(s, [COOL_PROP, WARM_PROP]);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
     var at = place(s.layout, s.lit, W, H);
-    ctx.fillStyle = ET.viewer.cssRgb(theme.foreground, DIM_ALPHA);
-    var faint = fillDots(ctx, at, s.lit, 0);
-    ctx.fillStyle = ET.viewer.cssRgb(theme.accent);
-    var bright = fillDots(ctx, at, s.lit, 1);
-    s.drawn = { width: W, height: H, dots: faint + bright, lit: bright };
+    var list = groups(s);
+    var dots = fillDots(ctx, at, list[0], ET.viewer.cssRgb(theme.foreground, DIM_ALPHA));
+    for (var k = 0; k < TONE_STEPS; k++) {
+      dots += fillDots(ctx, at, list[k + 1], toneStyle(k, theme.extra[COOL_PROP], theme.extra[WARM_PROP]));
+    }
+    var bright = fillDots(ctx, at, list[TONE_STEPS + 1], ET.viewer.cssRgb(theme.accent));
+    s.drawn = { width: W, height: H, dots: dots + bright, lit: bright };
   }
 
   // ---------- data ----------
@@ -214,6 +338,8 @@ ET.strip = (function () {
     s.set = res.set;
     s.layout = lay;
     relight(s);
+    keepPresent(s);
+    retone(s);
     draw(s);
     return { ok: true, op: op, count: s.set.count, added: op === "append" ? s.set.count - before : s.set.count };
   }
@@ -295,6 +421,9 @@ ET.strip = (function () {
       highlight: idSet(opts.highlight),
       lit: new Uint8Array(0),
       litCount: 0,
+      values: valueMap(opts.tone),
+      step: new Int8Array(0),
+      toneCount: 0,
       drawn: { width: 0, height: 0, dots: 0, lit: 0 },
       destroyed: false,
       ro: null,
@@ -333,6 +462,7 @@ ET.strip = (function () {
       model: s.set ? s.set.model : null,
       share: s.layout ? s.layout.share : 0,
       highlighted: s.litCount,
+      toned: s.toneCount,
       drawn: { ...s.drawn },
     };
   }
@@ -348,6 +478,9 @@ ET.strip = (function () {
       },
       highlight: function (ids) {
         return setHighlight(s, ids);
+      },
+      tone: function (values) {
+        return setTone(s, values);
       },
       redraw: function () {
         draw(s);
@@ -382,5 +515,8 @@ ET.strip = (function () {
     DIM_ALPHA: DIM_ALPHA,
     DOT_RADIUS: DOT_RADIUS,
     LIT_RADIUS: LIT_RADIUS,
+    TONE_STEPS: TONE_STEPS,
+    toneStep: toneStep,
+    toneStyle: toneStyle,
   };
 })();

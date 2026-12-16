@@ -6,7 +6,8 @@ on loopback with ``Content-Security-Policy: default-src 'self'`` and opened in h
 
 Obligation o12, checked in a real browser:
 
-* the strip draws dots, faint ones and a few in the accent colour, and nothing else;
+* without values, the strip draws dots, faint ones and a few in the accent colour, and nothing
+  else;
 * it does not move: no animation frame is ever asked for, and two reads of the canvas a second
   apart are the same; folding the band away and back draws the same picture again;
 * it shows no text and no control, and the Tab key never stops inside it;
@@ -14,6 +15,11 @@ Obligation o12, checked in a real browser:
   requested after the data is in, through highlights, a fold and a resize;
 * the same points and seed draw the same picture on a second strip;
 * the full viewer leaves the provenance block out only with ``provenance: false``.
+
+The strip's tone (0.15.0): the example gives every point a value by its order. With values,
+both the cool and the warm end are on the canvas and the accent still is; with the values
+cleared, only the faint foreground and the accent are; with no lit dot, no pixel counts as the
+accent, with or without values (the negative control for the accent count).
 
 Uses the shared harness (``tests/browser/harness.py``). Skips when Playwright or a matching
 Chromium build is missing, and fails instead under ``TUMBLER_REQUIRE_BROWSER=1``. The strip
@@ -53,19 +59,29 @@ const raf = window.requestAnimationFrame.bind(window);
 window.requestAnimationFrame = function (cb) { window.__frames++; return raf(cb); };
 """
 
-# Pixels of the strip's canvas: [all drawn, drawn in the accent's green, other colours].
+# Pixels of the strip's canvas, by colour: the accent's green (the page's #00684a), opaque; soft
+# greenish pixels (anti-aliased edges, whose colour after un-premultiplying can lean green, from
+# the faint foreground as well as from the accent), kept apart so that they count as neither the
+# accent nor the cool end; the tone's cool end (slate blue, blue well above red); its warm end
+# (clay, red well above blue); the faint foreground (#12301f); and everything else (blends and
+# the tone's middle steps).
 PIXELS = """() => {
   const c = document.querySelector('#strip canvas');
   const px = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
-  let drawn = 0, accent = 0, other = 0;
+  const n = { drawn: 0, accent: 0, edge: 0, cool: 0, warm: 0, faint: 0, other: 0 };
   for (let i = 0; i < px.length; i += 4) {
     if (px[i + 3] === 0) continue;
-    drawn++;
+    n.drawn++;
     const [r, g, b] = [px[i], px[i + 1], px[i + 2]];
-    if (px[i + 3] > 200 && g > r + 40 && g > b + 10) accent++;
-    else if (!(Math.abs(r - 18) < 8 && Math.abs(g - 48) < 8 && Math.abs(b - 31) < 8)) other++;
+    const green = g > r + 40 && g > b + 10;
+    if (green && px[i + 3] > 200) n.accent++;
+    else if (green) n.edge++;
+    else if (b > r + 50) n.cool++;
+    else if (r > b + 80) n.warm++;
+    else if (Math.abs(r - 18) < 8 && Math.abs(g - 48) < 8 && Math.abs(b - 31) < 8) n.faint++;
+    else n.other++;
   }
-  return [drawn, accent, other];
+  return n;
 }"""
 
 
@@ -100,15 +116,71 @@ def _paths(tab, origin):
 
 
 def test_o12_the_strip_draws_dots_only_faint_and_accent(page):
-    drawn, accent, other = page.evaluate(PIXELS)
-    assert drawn > 200, "the strip is blank"
-    assert accent > 20, "no highlighted dot in the accent colour"
+    page.evaluate(f"() => EmbeddingsTumbler.get({STRIP}).tone(null)")
+    n = page.evaluate(PIXELS)
+    assert n["drawn"] > 200, "the strip is blank"
+    assert n["accent"] > 20, "no highlighted dot in the accent colour"
+    assert n["cool"] == 0, n
+    assert n["warm"] == 0, n
     # Anti-aliased dot edges blend the two colours; nothing else is drawn.
-    assert other < drawn // 4, f"{other} of {drawn} pixels are neither dot colour"
+    assert n["other"] < n["drawn"] // 4, n
     info = page.evaluate(f"() => EmbeddingsTumbler.get({STRIP}).info()")
     assert info["drawn"]["dots"] == 320
     assert info["drawn"]["lit"] == 5
     assert info["form"] == "strip"
+    assert info["toned"] == 0
+
+
+def test_with_no_lit_dot_no_pixel_counts_as_accent_with_or_without_tone(page):
+    """The negative control for the accent count: highlight([]) leaves no accent pixel."""
+    page.evaluate(f"() => EmbeddingsTumbler.get({STRIP}).highlight([])")
+    toned = page.evaluate(PIXELS)
+    page.evaluate(f"() => EmbeddingsTumbler.get({STRIP}).tone(null)")
+    plain = page.evaluate(PIXELS)
+    assert toned["drawn"] > 200
+    assert toned["accent"] == 0, toned
+    assert plain["accent"] == 0, plain
+
+
+def test_the_tone_draws_cool_and_warm_dots_and_keeps_the_accent(page):
+    info = page.evaluate(f"() => EmbeddingsTumbler.get({STRIP}).info()")
+    assert info["toned"] == 320, "the example gives every point a value"
+    n = page.evaluate(PIXELS)
+    assert n["cool"] > 100, n
+    assert n["warm"] > 100, n
+    assert n["accent"] > 20, n
+    assert n["faint"] < n["drawn"] // 10, n
+
+
+MAGENTA = """() => {
+  const c = document.querySelector('#strip canvas');
+  const px = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+  let n = 0;
+  for (let i = 0; i < px.length; i += 4) {
+    if (px[i + 3] > 0 && px[i] > 200 && px[i + 2] > 200 && px[i + 1] < 80) n++;
+  }
+  return n;
+}"""
+
+
+def test_an_unreadable_tone_end_gives_the_default_end_not_the_inherited_colour(page):
+    """Review of PR 17, finding 1: `banana` must not become the host's text colour."""
+    page.evaluate(f"""() => {{
+          const el = {STRIP};
+          el.style.color = 'rgb(250, 0, 250)';
+          el.style.setProperty('--tumbler-still-cool', 'banana');
+          EmbeddingsTumbler.get(el).redraw();
+        }}""")
+    n = page.evaluate(PIXELS)
+    assert page.evaluate(MAGENTA) == 0, "the host's text colour became an end of the ramp"
+    assert n["cool"] > 100, n
+    assert n["warm"] > 100, n
+    # Negative control: a readable end in that same colour does show.
+    page.evaluate(f"""() => {{
+          {STRIP}.style.setProperty('--tumbler-still-cool', 'rgb(250, 0, 250)');
+          EmbeddingsTumbler.get({STRIP}).redraw();
+        }}""")
+    assert page.evaluate(MAGENTA) > 50
 
 
 def test_o12_the_strip_does_not_move(page):
@@ -169,6 +241,7 @@ def test_o12_the_same_points_and_seed_draw_the_same_picture(page):
       const lit = EmbeddingsTumbler.get(a).info().highlighted;
       const picture = (el) => el.querySelector('canvas').toDataURL();
       EmbeddingsTumbler.get(a).highlight([]);
+      EmbeddingsTumbler.get(a).tone(null);
       const equal = picture(a) === picture(b);
       one.update(data);
       const again = picture(a) === picture(b);
