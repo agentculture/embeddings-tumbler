@@ -10,6 +10,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Fixed
 
 - A test helper (`js/test/helpers/fake-dom.js`): the two observer stand-ins declare `targets` and `disconnected` as class fields. SonarCloud reported four open issues on main for them (rule S7757), which failed the Tests workflow on main after 0.15.0; nothing shipped changes.
+- A browser test that failed at random (`tests/browser/test_relative_heights.py`, "the renderer draws the points where the hook places them"): the helper looked for a point's bright pixels within 7 px of its place, so a second result 6 px away pulled the centre toward it (up to 1.73 px against the limit of 1.5, over 40 paused frames, at phone and desktop size). The window is now half the distance to the nearest other result when that is less than 7 px, never under 3 px (at most 1.10 px over the same 40 frames). The limit is unchanged.
 
 ## [0.15.0] - 2026-12-13
 
