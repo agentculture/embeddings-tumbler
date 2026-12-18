@@ -739,10 +739,10 @@ function makeFakeDom(opts) {
   const ioInstances = [];
   const roInstances = [];
   class IntersectionObserver {
+    targets = [];
+    disconnected = false;
     constructor(cb) {
       this.cb = cb;
-      this.targets = [];
-      this.disconnected = false;
       ioInstances.push(this);
     }
     observe(el) {
@@ -760,10 +760,10 @@ function makeFakeDom(opts) {
     }
   }
   class ResizeObserver {
+    targets = [];
+    disconnected = false;
     constructor(cb) {
       this.cb = cb;
-      this.targets = [];
-      this.disconnected = false;
       roInstances.push(this);
     }
     observe(el) {

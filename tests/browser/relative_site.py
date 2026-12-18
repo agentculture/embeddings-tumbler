@@ -223,7 +223,8 @@ def drawn_points_match(tab: harness.Tab, selector: str = "#space canvas.tumbler-
     found = []
     for r in hook["results"]:
         cx, cy = r["x"] / k, r["y"] / k
-        found.append(_bright_centre(rows, width, height, cx, cy, reach=7))
+        reach = _reach(r, hook["results"], k)
+        found.append(_bright_centre(rows, width, height, cx, cy, reach=reach))
     return {
         "hook": hook,
         "same_after": [(a["x"], a["y"]) for a in hook["results"]]
@@ -232,6 +233,23 @@ def drawn_points_match(tab: harness.Tab, selector: str = "#space canvas.tumbler-
         "size": (width, height),
         "box": box,
     }
+
+
+REACH = 7.0  # how far from its place a point's bright pixels are looked for
+MIN_REACH = 3.0
+
+
+def _reach(result: dict, results: list, k: float) -> float:
+    """How far around ``result`` to look: :data:`REACH`, or half the distance to the nearest
+    other result when that is less (never under :data:`MIN_REACH`). Another result's dot inside
+    the window pulls the centre toward it: with a fixed reach of 7 and two results 6 px apart,
+    the centre read up to 1.7 px off over 40 paused frames; with this reach, at most 1.15."""
+    others = [
+        math.hypot((o["x"] - result["x"]) / k, (o["y"] - result["y"]) / k)
+        for o in results
+        if o is not result
+    ]
+    return max(MIN_REACH, min([REACH] + [d / 2 for d in others]))
 
 
 def _bright_centre(rows, width, height, cx, cy, reach):
